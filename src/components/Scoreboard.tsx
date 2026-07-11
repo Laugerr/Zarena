@@ -27,7 +27,7 @@ export default function Scoreboard({ players, currentDrawer, myId }: ScoreboardP
               p.id === myId
                 ? "bg-accent/15 border border-accent/20"
                 : "bg-surface-light/30"
-            } ${p.id === currentDrawer ? "ring-1 ring-pink/30" : ""}`}
+            } ${p.id === currentDrawer ? "ring-1 ring-pink/30" : ""} ${p.connected ? "" : "opacity-40"}`}
           >
             <span className="w-5 text-center text-sm">
               {getAvatar(p.id)}

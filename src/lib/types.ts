@@ -4,6 +4,8 @@ export type Player = {
   name: string;
   score: number;
   hasGuessedCorrectly: boolean;
+  /** false while the player is disconnected but still inside the reconnect grace period */
+  connected: boolean;
 };
 
 /** Room settings configured by the host */
@@ -107,8 +109,11 @@ export type ClientMessage =
 /** Messages sent from PartyKit server to clients */
 export type ServerMessage =
   | { type: "sync"; players: Player[]; settings: RoomSettings; hostId: string; game: GameState | null }
-  | { type: "player-joined"; player: Player; hostId: string }
-  | { type: "player-left"; id: string }
+  | { type: "player-joined"; player: Player; hostId: string; rejoined?: boolean }
+  | { type: "player-left"; id: string; hostId: string }
+  | { type: "player-status"; id: string; connected: boolean }
+  | { type: "host-changed"; hostId: string }
+  | { type: "rejected"; reason: "kicked" | "full" }
   | { type: "settings-updated"; settings: RoomSettings }
   | { type: "game-started"; game: GameState }
   | { type: "pick-words"; words: string[] }
