@@ -1,6 +1,5 @@
 import type { Party, Server, Connection } from "partykit/server";
 import type {
-  ClientMessage,
   ServerMessage,
   Player,
   RoomSettings,
@@ -14,6 +13,21 @@ import type {
 import { DEFAULT_SETTINGS } from "../src/lib/types";
 import { WORDS_EN, WORD_CATEGORIES } from "../src/lib/words";
 import { generateRandomLocation } from "../src/lib/locations";
+import {
+  LIMITS,
+  RateLimiter,
+  cleanText,
+  parseMessage,
+  sanitizeLatLng,
+  sanitizeSettings,
+  sanitizeStroke,
+} from "./validate";
+
+/** How long a disconnected player keeps their seat (and score) before being removed */
+const RECONNECT_GRACE_MS = 30_000;
+const PICK_TIME = 15;
+const ROUND_END_TIME = 5;
+const GEO_RESULTS_TIME = 8;
 
 export default class RoomServer implements Server {
   readonly room: Party;
@@ -21,16 +35,24 @@ export default class RoomServer implements Server {
   hostId: string | null = null;
   settings: RoomSettings = { ...DEFAULT_SETTINGS };
 
+  // Moderation
+  readonly banned = new Set<string>();
+  readonly graceTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  readonly chatLimiter = new RateLimiter(6, 3000);
+  readonly actionLimiter = new RateLimiter(120, 1000);
+
   // Game state
   phase: GamePhase = "lobby";
   round = 0;
   turnIndex = 0;
   turnOrder: string[] = [];
   currentWord: string | null = null;
+  offeredWords: string[] = [];
   strokes: Stroke[] = [];
   timeLeft = 0;
   timerInterval: ReturnType<typeof setInterval> | null = null;
-  hintsRevealed = 0;
+  /** Every pending game timeout, so a reset can cancel all of them */
+  readonly pendingTimeouts = new Set<ReturnType<typeof setTimeout>>();
   hintString: string | null = null;
   correctGuessers = new Set<string>();
 
@@ -43,26 +65,35 @@ export default class RoomServer implements Server {
     this.room = room;
   }
 
-  onConnect(conn: Connection) {
-    console.log(`[${this.room.id}] Connected: ${conn.id}`);
+  // ─── Connection lifecycle ────────────────────────────────────────────────
 
-    const sync: ServerMessage = {
+  onConnect(conn: Connection) {
+    if (this.banned.has(conn.id)) {
+      this.reject(conn, "kicked");
+      return;
+    }
+    this.send(conn, {
       type: "sync",
       players: Array.from(this.players.values()),
       settings: this.settings,
       hostId: this.hostId ?? "",
       game: this.phase !== "lobby" ? this.getGameStateFor(conn.id) : null,
-    };
-    conn.send(JSON.stringify(sync));
+    });
   }
 
   onMessage(message: string, sender: Connection) {
-    const data = JSON.parse(message) as ClientMessage;
+    if (!this.actionLimiter.allow(sender.id)) return;
+    const data = parseMessage(message);
+    if (!data) return;
+
+    if (data.type === "join") {
+      this.handleJoin(sender, data.name);
+      return;
+    }
+    // Everything else requires an active seat in the room
+    if (!this.players.get(sender.id)?.connected) return;
 
     switch (data.type) {
-      case "join":
-        this.handleJoin(sender, data.name);
-        break;
       case "update-settings":
         this.handleUpdateSettings(sender, data.settings);
         break;
@@ -104,85 +135,180 @@ export default class RoomServer implements Server {
 
   onClose(conn: Connection) {
     const player = this.players.get(conn.id);
-    if (player) {
-      this.players.delete(conn.id);
-      console.log(`[${this.room.id}] Left: ${player.name}`);
-      this.broadcast({ type: "player-left", id: conn.id });
+    if (!player || !player.connected) return;
 
-      // If host left, assign new host
-      if (conn.id === this.hostId && this.players.size > 0) {
-        this.hostId = this.players.keys().next().value ?? null;
-      }
+    player.connected = false;
+    console.log(`[${this.room.id}] Disconnected: ${player.name}`);
+    this.broadcast({ type: "player-status", id: conn.id, connected: false });
 
-      // If current drawer left during picking, skip to next turn
-      if (this.phase === "picking" && this.getCurrentDrawerId() === conn.id) {
-        this.stopTimer();
-        this.advanceTurn();
-      }
+    if (conn.id === this.hostId) this.transferHost();
+    this.onPlayerInactive(conn.id);
 
-      // If current drawer left during a game, skip to next turn
-      if (this.phase === "drawing" && this.getCurrentDrawerId() === conn.id) {
-        this.endTurn();
-      }
-
-      // In geo mode, check if all remaining players have guessed
-      if (this.phase === "geoGuessing") {
-        this.geoGuesses.delete(conn.id);
-        const allGuessed = Array.from(this.players.keys()).every((id) =>
-          this.geoGuesses.has(id)
-        );
-        if (allGuessed && this.players.size > 0) {
-          this.endGeoRound();
-        }
-      }
-    }
+    // Keep the seat for a while so a refresh or network blip doesn't cost the score
+    this.clearGraceTimer(conn.id);
+    this.graceTimers.set(
+      conn.id,
+      setTimeout(() => this.removePlayer(conn.id), RECONNECT_GRACE_MS)
+    );
   }
 
-  // --- Handlers ---
+  // ─── Players, host & moderation ──────────────────────────────────────────
 
-  private handleJoin(conn: Connection, name: string) {
-    const player: Player = {
-      id: conn.id,
-      name,
-      score: 0,
-      hasGuessedCorrectly: false,
-    };
+  private handleJoin(conn: Connection, rawName: unknown) {
+    if (this.banned.has(conn.id)) {
+      this.reject(conn, "kicked");
+      return;
+    }
+    const name = cleanText(rawName, LIMITS.nameLength) || "Player";
+
+    const existing = this.players.get(conn.id);
+    if (existing) {
+      // Reconnect (or a repeated join): restore the seat, keep the score
+      this.clearGraceTimer(conn.id);
+      const wasConnected = existing.connected;
+      existing.connected = true;
+      existing.name = name;
+      if (!this.hostId) this.hostId = conn.id;
+      this.broadcast({ type: "player-joined", player: existing, hostId: this.hostId, rejoined: true });
+      if (!wasConnected) console.log(`[${this.room.id}] Reconnected: ${name}`);
+      return;
+    }
+
+    if (this.players.size >= this.settings.maxPlayers) {
+      this.reject(conn, "full");
+      return;
+    }
+
+    const player: Player = { id: conn.id, name, score: 0, hasGuessedCorrectly: false, connected: true };
     this.players.set(conn.id, player);
+    if (!this.hostId) this.hostId = conn.id;
 
-    if (!this.hostId) {
-      this.hostId = conn.id;
-    }
-
-    console.log(`[${this.room.id}] Joined: ${player.name} (${conn.id})`);
-    this.broadcast({ type: "player-joined", player, hostId: this.hostId ?? "" });
+    console.log(`[${this.room.id}] Joined: ${name} (${conn.id})`);
+    this.broadcast({ type: "player-joined", player, hostId: this.hostId });
   }
 
-  private handleUpdateSettings(conn: Connection, settings: RoomSettings) {
+  private handleKick(conn: Connection, targetId: unknown) {
+    if (conn.id !== this.hostId) return;
+    if (typeof targetId !== "string" || targetId === this.hostId) return;
+    if (!this.players.has(targetId)) return;
+
+    this.banned.add(targetId);
+    const target = this.room.getConnection(targetId);
+    if (target) this.reject(target, "kicked");
+
+    const player = this.players.get(targetId);
+    if (player?.connected) {
+      player.connected = false;
+      this.onPlayerInactive(targetId);
+    }
+    this.removePlayer(targetId);
+  }
+
+  private removePlayer(id: string) {
+    this.clearGraceTimer(id);
+    this.chatLimiter.forget(id);
+    this.actionLimiter.forget(id);
+    const player = this.players.get(id);
+    if (!player) return;
+
+    this.players.delete(id);
+    console.log(`[${this.room.id}] Left: ${player.name}`);
+    if (id === this.hostId) this.transferHost(false);
+    this.broadcast({ type: "player-left", id, hostId: this.hostId ?? "" });
+
+    if (this.players.size === 0) {
+      this.hostId = null;
+      this.resetRoom();
+      return;
+    }
+    // A game needs at least two players
+    if (this.isGameInProgress() && this.players.size < 2) {
+      this.resetRoom();
+      this.broadcastPhaseChange();
+    }
+  }
+
+  /** Hand the crown to the next connected player (or anyone, if nobody is connected) */
+  private transferHost(announce = true) {
+    const others = Array.from(this.players.values()).filter((p) => p.id !== this.hostId);
+    const next = others.find((p) => p.connected) ?? others[0];
+    this.hostId = next?.id ?? null;
+    if (announce && this.hostId) this.broadcast({ type: "host-changed", hostId: this.hostId });
+  }
+
+  /** Game consequences when a player stops playing (disconnect or kick) */
+  private onPlayerInactive(id: string) {
+    const drawerId = this.getCurrentDrawerId();
+
+    if (this.phase === "picking" && drawerId === id) {
+      this.clearGameTimers();
+      this.advanceTurn();
+    } else if (this.phase === "drawing") {
+      if (drawerId === id) this.endTurn();
+      else this.checkAllGuessed();
+    } else if (this.phase === "geoGuessing") {
+      this.geoGuesses.delete(id);
+      this.checkAllGeoGuessed();
+    }
+
+    if (this.connectedPlayers().length === 0 && this.isGameInProgress()) {
+      this.resetRoom();
+    }
+  }
+
+  private reject(conn: Connection, reason: "kicked" | "full") {
+    this.send(conn, { type: "rejected", reason });
+    conn.close();
+  }
+
+  private clearGraceTimer(id: string) {
+    const t = this.graceTimers.get(id);
+    if (t) clearTimeout(t);
+    this.graceTimers.delete(id);
+  }
+
+  // ─── Lobby ───────────────────────────────────────────────────────────────
+
+  private handleUpdateSettings(conn: Connection, settings: unknown) {
     if (conn.id !== this.hostId) return;
     if (this.phase !== "lobby") return;
 
-    this.settings = settings;
-    this.broadcast({ type: "settings-updated", settings });
+    this.settings = sanitizeSettings(settings, this.settings);
+    this.broadcast({ type: "settings-updated", settings: this.settings });
   }
 
   private handleStartGame(conn: Connection) {
     if (conn.id !== this.hostId) return;
     if (this.phase !== "lobby") return;
-    if (this.players.size < 2) return;
+    this.startGame();
+  }
 
-    // Reset scores
-    for (const player of this.players.values()) {
-      player.score = 0;
-      player.hasGuessedCorrectly = false;
-    }
+  private handleRematch(conn: Connection) {
+    if (conn.id !== this.hostId) return;
+    if (this.phase !== "gameEnd") return;
+    this.startGame();
+  }
 
+  private handleEndGameEarly(conn: Connection) {
+    if (conn.id !== this.hostId) return;
+    if (this.phase === "lobby") return;
+    this.resetRoom();
+    this.broadcastPhaseChange();
+  }
+
+  private startGame() {
+    if (this.connectedPlayers().length < 2) return;
+
+    this.resetRoom();
     this.round = 1;
     this.turnIndex = 0;
 
     if (this.settings.gameMode === "geo") {
-      this.startGeoGame();
+      this.phase = "geoGuessing";
+      this.broadcast({ type: "game-started", game: this.getGameStateFor(null) });
+      this.startGeoRound();
     } else {
-      this.turnOrder = Array.from(this.players.keys());
+      this.turnOrder = this.connectedPlayers().map((p) => p.id);
       this.shuffleArray(this.turnOrder);
       this.phase = "picking";
       this.broadcast({ type: "game-started", game: this.getGameStateFor(null) });
@@ -190,21 +316,47 @@ export default class RoomServer implements Server {
     }
   }
 
-  private handlePickWord(conn: Connection, word: string) {
+  /** Cancel every timer and put the room back in the lobby with scores cleared */
+  private resetRoom() {
+    this.clearGameTimers();
+    this.phase = "lobby";
+    this.round = 0;
+    this.turnIndex = 0;
+    this.turnOrder = [];
+    this.currentWord = null;
+    this.offeredWords = [];
+    this.strokes = [];
+    this.hintString = null;
+    this.correctGuessers.clear();
+    this.currentGeoLocation = null;
+    this.geoGuesses.clear();
+    this.geoHint = null;
+    for (const player of this.players.values()) {
+      player.score = 0;
+      player.hasGuessedCorrectly = false;
+    }
+  }
+
+  // ─── Draw & Guess ────────────────────────────────────────────────────────
+
+  private handlePickWord(conn: Connection, word: unknown) {
     if (this.phase !== "picking") return;
     if (conn.id !== this.getCurrentDrawerId()) return;
+    if (typeof word !== "string" || !this.offeredWords.includes(word)) return;
 
     this.currentWord = word;
-    this.hintString = this.generateHint(word, 0);
+    this.hintString = this.generateHint(word);
     this.startDrawingPhase();
   }
 
-  private handleDrawStroke(conn: Connection, stroke: Stroke) {
+  private handleDrawStroke(conn: Connection, raw: unknown) {
     if (this.phase !== "drawing") return;
     if (conn.id !== this.getCurrentDrawerId()) return;
+    if (this.strokes.length >= LIMITS.strokesPerTurn) return;
+    const stroke = sanitizeStroke(raw);
+    if (!stroke) return;
 
     this.strokes.push(stroke);
-    // Broadcast to everyone except the drawer
     this.broadcastExcept(conn.id, { type: "draw-stroke", stroke });
   }
 
@@ -216,7 +368,15 @@ export default class RoomServer implements Server {
     this.broadcastExcept(conn.id, { type: "clear-canvas" });
   }
 
-  private handleGuess(conn: Connection, text: string) {
+  private handleUndoStroke(conn: Connection) {
+    if (this.phase !== "drawing") return;
+    if (conn.id !== this.getCurrentDrawerId()) return;
+    if (this.strokes.length === 0) return;
+    this.strokes.pop();
+    this.broadcastExcept(conn.id, { type: "undo-stroke" });
+  }
+
+  private handleGuess(conn: Connection, rawText: unknown) {
     if (this.phase !== "drawing") return;
     const drawerId = this.getCurrentDrawerId();
     if (conn.id === drawerId) return;
@@ -224,56 +384,352 @@ export default class RoomServer implements Server {
 
     const player = this.players.get(conn.id);
     if (!player) return;
+    const text = cleanText(rawText, LIMITS.textLength);
+    if (!text) return;
+    if (!this.chatLimiter.allow(conn.id)) return;
 
-    const guess = text.trim().toLowerCase();
+    const guess = text.toLowerCase();
     const answer = this.currentWord?.toLowerCase() ?? "";
 
     if (guess === answer) {
-      // Correct guess
       this.correctGuessers.add(conn.id);
       player.hasGuessedCorrectly = true;
 
       // Score: based on time remaining
       const timeBonus = Math.round((this.timeLeft / this.settings.drawTime) * 100);
-      const guessScore = 50 + timeBonus;
-      player.score += guessScore;
+      player.score += 50 + timeBonus;
 
       // Drawer gets points too
-      const drawer = this.players.get(drawerId!);
-      if (drawer) {
-        drawer.score += 25;
-      }
+      const drawer = drawerId ? this.players.get(drawerId) : undefined;
+      if (drawer) drawer.score += 25;
 
-      this.broadcast({
-        type: "correct-guess",
-        playerId: conn.id,
-        playerName: player.name,
-      });
-
-      // Check if all non-drawers have guessed
-      const nonDrawers = Array.from(this.players.keys()).filter(
-        (id) => id !== drawerId
-      );
-      const allGuessed = nonDrawers.every((id) =>
-        this.correctGuessers.has(id)
-      );
-      if (allGuessed) {
-        this.endTurn();
-      }
+      this.broadcast({ type: "correct-guess", playerId: conn.id, playerName: player.name });
+      this.checkAllGuessed();
     } else {
-      // Wrong guess — show as chat message
-      this.broadcast({
-        type: "chat-message",
-        playerId: conn.id,
-        playerName: player.name,
-        text,
-      });
+      this.broadcast({ type: "chat-message", playerId: conn.id, playerName: player.name, text });
 
-      // "So close!" hint — if within edit distance 2 of the answer and answer is long enough
+      // "So close!" hint — within edit distance 2 of a long-enough answer
       if (answer.length >= 4 && this.levenshtein(guess, answer) <= 2) {
-        conn.send(JSON.stringify({ type: "so-close" } as ServerMessage));
+        this.send(conn, { type: "so-close" });
       }
     }
+  }
+
+  private handleChat(conn: Connection, rawText: unknown) {
+    const player = this.players.get(conn.id);
+    if (!player) return;
+    const text = cleanText(rawText, LIMITS.textLength);
+    if (!text) return;
+    if (!this.chatLimiter.allow(conn.id)) return;
+
+    // During drawing, correct guessers' chat is private (drawer + other correct guessers only)
+    if (this.phase === "drawing" && this.correctGuessers.has(conn.id)) {
+      const drawerId = this.getCurrentDrawerId();
+      const data = JSON.stringify({ type: "correct-guesser-chat", playerName: player.name, text } satisfies ServerMessage);
+      for (const c of this.room.getConnections()) {
+        if (c.id === drawerId || this.correctGuessers.has(c.id)) this.safeSend(c, data);
+      }
+      return;
+    }
+
+    this.broadcast({ type: "chat-message", playerId: conn.id, playerName: player.name, text });
+  }
+
+  /** End the turn once every connected guesser has the word */
+  private checkAllGuessed() {
+    if (this.phase !== "drawing") return;
+    const drawerId = this.getCurrentDrawerId();
+    const guessers = this.connectedPlayers().filter((p) => p.id !== drawerId);
+    if (guessers.every((p) => this.correctGuessers.has(p.id))) this.endTurn();
+  }
+
+  private startPickingPhase() {
+    this.phase = "picking";
+    this.strokes = [];
+    this.currentWord = null;
+    this.hintString = null;
+    this.correctGuessers.clear();
+    for (const player of this.players.values()) player.hasGuessedCorrectly = false;
+
+    const drawerId = this.getCurrentDrawerId();
+    if (!drawerId) {
+      this.endGame();
+      return;
+    }
+
+    this.offeredWords = this.pickRandomWords(this.settings.wordCount);
+    this.broadcastPhaseChange();
+
+    const drawerConn = this.room.getConnection(drawerId);
+    if (drawerConn) this.send(drawerConn, { type: "pick-words", words: this.offeredWords });
+
+    // Auto-pick the first word if the drawer doesn't choose in time
+    const words = this.offeredWords;
+    this.startTimer(PICK_TIME, () => {
+      if (this.phase !== "picking") return;
+      this.currentWord = words[0];
+      this.hintString = this.generateHint(words[0]);
+      this.startDrawingPhase();
+    });
+  }
+
+  private startDrawingPhase() {
+    this.phase = "drawing";
+    this.broadcastPhaseChange();
+    this.startTimer(this.settings.drawTime, () => this.endTurn());
+    if (this.settings.hints > 0 && this.currentWord) this.scheduleHints();
+  }
+
+  private endTurn() {
+    // Guard: endTurn can be triggered by the timer, the last guess and a drawer leaving
+    if (this.phase !== "drawing" && this.phase !== "picking") return;
+    this.clearGameTimers();
+    this.phase = "roundEnd";
+
+    this.broadcast({ type: "round-end", word: this.currentWord ?? "???", scores: this.scoreMap() });
+
+    // Ticking timer (not a silent timeout) so clients can show a live countdown
+    this.startTimer(ROUND_END_TIME, () => this.advanceTurn());
+  }
+
+  private advanceTurn() {
+    // Iterate (not recurse) past drawers who left or are disconnected
+    const maxSteps = this.turnOrder.length * (this.settings.rounds + 1) + 1;
+    for (let step = 0; step < maxSteps; step++) {
+      this.turnIndex++;
+      if (this.turnIndex >= this.turnOrder.length) {
+        this.round++;
+        this.turnIndex = 0;
+        if (this.round > this.settings.rounds) {
+          this.endGame();
+          return;
+        }
+        this.shuffleArray(this.turnOrder);
+      }
+      const next = this.players.get(this.getCurrentDrawerId() ?? "");
+      if (next?.connected) {
+        this.startPickingPhase();
+        return;
+      }
+    }
+    this.endGame();
+  }
+
+  private endGame() {
+    this.clearGameTimers();
+    this.phase = "gameEnd";
+    this.broadcast({ type: "game-end", scores: this.scoreMap() });
+  }
+
+  // ─── GeoGuess ────────────────────────────────────────────────────────────
+
+  private handleGeoGuess(conn: Connection, raw: unknown) {
+    if (this.phase !== "geoGuessing") return;
+    if (this.geoGuesses.has(conn.id)) return;
+    const position = sanitizeLatLng(raw);
+    if (!position) return;
+
+    this.geoGuesses.set(conn.id, position);
+    this.broadcast({ type: "player-guessed", playerId: conn.id });
+    this.checkAllGeoGuessed();
+  }
+
+  private checkAllGeoGuessed() {
+    if (this.phase !== "geoGuessing") return;
+    const active = this.connectedPlayers();
+    if (active.length > 0 && active.every((p) => this.geoGuesses.has(p.id))) this.endGeoRound();
+  }
+
+  private startGeoRound() {
+    this.phase = "geoGuessing";
+    this.geoGuesses.clear();
+    this.geoHint = null;
+    const location = generateRandomLocation();
+    this.currentGeoLocation = location;
+
+    this.broadcastPhaseChange();
+    this.startTimer(this.settings.geoTime, () => this.endGeoRound());
+
+    // Progressive hints: continent at 33% elapsed, country at 66% elapsed
+    const geoTime = this.settings.geoTime;
+    const country = location.name.includes(",") ? location.name.split(",").pop()!.trim() : null;
+    const showHint = (hint: string) => {
+      if (this.phase !== "geoGuessing" || this.currentGeoLocation !== location) return;
+      this.geoHint = hint;
+      this.broadcast({ type: "geo-hint", hint });
+    };
+    this.later(() => showHint(`Continent: ${location.continent}`), geoTime * 0.33 * 1000);
+    if (country) this.later(() => showHint(`Country: ${country}`), geoTime * 0.66 * 1000);
+  }
+
+  private endGeoRound() {
+    if (this.phase !== "geoGuessing" || !this.currentGeoLocation) return;
+    this.clearGameTimers();
+
+    const location = this.currentGeoLocation;
+    const results: GeoGuessResult[] = [];
+
+    for (const [id, player] of this.players) {
+      const guess = this.geoGuesses.get(id);
+      const distance = guess ? this.haversineDistance(guess, location.position) : 20000;
+      const points = guess ? Math.round(5000 * Math.exp(-distance / 3000)) : 0;
+      player.score += points;
+      results.push({ playerId: id, playerName: player.name, guess: guess ?? { lat: 0, lng: 0 }, distance, points });
+    }
+    results.sort((a, b) => b.points - a.points);
+
+    this.phase = "geoResults";
+    this.broadcast({ type: "geo-round-results", results, location, scores: this.scoreMap() });
+
+    this.startTimer(GEO_RESULTS_TIME, () => {
+      this.round++;
+      if (this.round > this.settings.rounds) this.endGame();
+      else this.startGeoRound();
+    });
+  }
+
+  private haversineDistance(a: LatLng, b: LatLng): number {
+    const R = 6371; // Earth radius in km
+    const toRad = (deg: number) => (deg * Math.PI) / 180;
+    const sinLat = Math.sin(toRad(b.lat - a.lat) / 2);
+    const sinLng = Math.sin(toRad(b.lng - a.lng) / 2);
+    const h = sinLat * sinLat + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * sinLng * sinLng;
+    return R * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+  }
+
+  // ─── Helpers ─────────────────────────────────────────────────────────────
+
+  private connectedPlayers(): Player[] {
+    return Array.from(this.players.values()).filter((p) => p.connected);
+  }
+
+  private isGameInProgress(): boolean {
+    return this.phase !== "lobby" && this.phase !== "gameEnd";
+  }
+
+  private scoreMap(): Record<string, number> {
+    return Object.fromEntries(Array.from(this.players, ([id, p]) => [id, p.score]));
+  }
+
+  private getCurrentDrawerId(): string | null {
+    return this.turnOrder[this.turnIndex] ?? null;
+  }
+
+  private getGameStateFor(connectionId: string | null): GameState {
+    const drawerId = this.getCurrentDrawerId();
+    const isDrawer = connectionId !== null && connectionId === drawerId;
+
+    return {
+      phase: this.phase,
+      currentDrawer: drawerId,
+      currentWord: isDrawer ? this.currentWord : null,
+      wordLength: this.currentWord?.length ?? null,
+      hint: this.hintString,
+      timeLeft: this.timeLeft,
+      round: this.round,
+      totalRounds: this.settings.rounds,
+      scores: this.scoreMap(),
+      strokes: this.strokes,
+      geoLocation: this.currentGeoLocation
+        ? { ...this.currentGeoLocation.position, heading: this.currentGeoLocation.heading }
+        : null,
+      geoGuesses: [],
+      geoLocationName: null, // only revealed in results
+      geoHint: this.geoHint,
+    };
+  }
+
+  private broadcastPhaseChange() {
+    // Personalized state per player (only the drawer sees the word)
+    for (const conn of this.room.getConnections()) {
+      this.send(conn, { type: "phase-change", game: this.getGameStateFor(conn.id) });
+    }
+  }
+
+  private startTimer(seconds: number, onEnd: () => void) {
+    this.stopTimer();
+    this.timeLeft = seconds;
+    this.timerInterval = setInterval(() => {
+      this.timeLeft--;
+      this.broadcast({ type: "timer-tick", timeLeft: this.timeLeft });
+      if (this.timeLeft <= 0) {
+        this.stopTimer();
+        onEnd();
+      }
+    }, 1000);
+  }
+
+  private stopTimer() {
+    if (this.timerInterval) {
+      clearInterval(this.timerInterval);
+      this.timerInterval = null;
+    }
+  }
+
+  /** setTimeout that is cancelled by clearGameTimers() */
+  private later(fn: () => void, ms: number) {
+    const t = setTimeout(() => {
+      this.pendingTimeouts.delete(t);
+      fn();
+    }, ms);
+    this.pendingTimeouts.add(t);
+  }
+
+  private clearGameTimers() {
+    this.stopTimer();
+    for (const t of this.pendingTimeouts) clearTimeout(t);
+    this.pendingTimeouts.clear();
+  }
+
+  private scheduleHints() {
+    if (!this.currentWord || this.settings.hints === 0) return;
+
+    const word = this.currentWord;
+    const letterIndices = word
+      .split("")
+      .map((ch, i) => (ch !== " " ? i : -1))
+      .filter((i) => i !== -1);
+    const hintInterval = Math.floor(this.settings.drawTime / (this.settings.hints + 1));
+
+    for (let h = 1; h <= this.settings.hints; h++) {
+      this.later(() => {
+        if (this.phase !== "drawing" || this.currentWord !== word) return;
+        const shuffled = [...letterIndices];
+        this.shuffleArray(shuffled);
+        this.hintString = this.generateHint(word, shuffled.slice(0, Math.min(h, shuffled.length)));
+        this.broadcast({ type: "hint-update", hint: this.hintString });
+      }, hintInterval * h * 1000);
+    }
+  }
+
+  private generateHint(word: string, revealedIndices: number[] = []): string {
+    return word
+      .split("")
+      .map((ch, i) => (ch === " " ? "  " : revealedIndices.includes(i) ? ch : "_"))
+      .join(" ");
+  }
+
+  private pickRandomWords(count: number): string[] {
+    let pool = WORDS_EN;
+
+    if (this.settings.useCustomWords && this.settings.customWords.trim()) {
+      const custom = this.settings.customWords
+        .split(/[,\n]/)
+        .map((w) => cleanText(w, 40))
+        .filter((w) => w.length > 0);
+      if (custom.length >= count) pool = custom;
+    } else if (this.settings.selectedCategories.length > 0) {
+      const filtered: string[] = [];
+      for (const cat of this.settings.selectedCategories) {
+        const words = WORD_CATEGORIES[cat as keyof typeof WORD_CATEGORIES];
+        if (words) filtered.push(...words);
+      }
+      if (filtered.length >= count) pool = filtered;
+    }
+
+    const shuffled = [...new Set(pool)];
+    this.shuffleArray(shuffled);
+    return shuffled.slice(0, count);
   }
 
   private levenshtein(a: string, b: string): number {
@@ -292,477 +748,6 @@ export default class RoomServer implements Server {
     return dp[m][n];
   }
 
-  private handleChat(conn: Connection, text: string) {
-    const player = this.players.get(conn.id);
-    if (!player) return;
-    const trimmed = text.trim();
-    if (!trimmed) return;
-
-    // During drawing, correct guessers' chat is private (drawer + other correct guessers only)
-    if (this.phase === "drawing" && this.correctGuessers.has(conn.id)) {
-      const drawerId = this.getCurrentDrawerId();
-      const msg: ServerMessage = {
-        type: "correct-guesser-chat",
-        playerName: player.name,
-        text: trimmed,
-      };
-      const data = JSON.stringify(msg);
-      for (const c of this.room.getConnections()) {
-        if (c.id === drawerId || this.correctGuessers.has(c.id)) {
-          c.send(data);
-        }
-      }
-      return;
-    }
-
-    this.broadcast({
-      type: "chat-message",
-      playerId: conn.id,
-      playerName: player.name,
-      text: trimmed,
-    });
-  }
-
-  // --- Game Flow ---
-
-  private startPickingPhase() {
-    this.phase = "picking";
-    this.strokes = [];
-    this.currentWord = null;
-    this.hintString = null;
-    this.hintsRevealed = 0;
-    this.correctGuessers.clear();
-
-    // Reset hasGuessedCorrectly for all players
-    for (const player of this.players.values()) {
-      player.hasGuessedCorrectly = false;
-    }
-
-    const drawerId = this.getCurrentDrawerId();
-    if (!drawerId) return;
-
-    const words = this.pickRandomWords(this.settings.wordCount);
-
-    // Broadcast phase change first, then send word choices to drawer
-    this.broadcastPhaseChange();
-
-    const drawerConn = this.room.getConnection(drawerId);
-    if (drawerConn) {
-      drawerConn.send(JSON.stringify({ type: "pick-words", words } as ServerMessage));
-    }
-
-    // Auto-pick timeout (15s to pick a word) — cancelled via stopTimer() if drawer disconnects
-    this.startTimer(15, () => {
-      if (this.phase === "picking") {
-        // Auto-pick first word
-        this.currentWord = words[0];
-        this.hintString = this.generateHint(words[0], 0);
-        this.startDrawingPhase();
-      }
-    });
-  }
-
-  private startDrawingPhase() {
-    this.phase = "drawing";
-    this.broadcastPhaseChange();
-
-    // Start the drawing timer
-    this.startTimer(this.settings.drawTime, () => {
-      this.endTurn();
-    });
-
-    // Schedule hints
-    if (this.settings.hints > 0 && this.currentWord) {
-      this.scheduleHints();
-    }
-  }
-
-  private endTurn() {
-    this.stopTimer();
-    this.phase = "roundEnd";
-
-    const scores: Record<string, number> = {};
-    for (const [id, player] of this.players) {
-      scores[id] = player.score;
-    }
-
-    this.broadcast({
-      type: "round-end",
-      word: this.currentWord ?? "???",
-      scores,
-    });
-
-    // Wait 5 seconds then advance
-    setTimeout(() => {
-      this.advanceTurn();
-    }, 5000);
-  }
-
-  private advanceTurn() {
-    this.turnIndex++;
-
-    // If all players in this round have drawn
-    if (this.turnIndex >= this.turnOrder.length) {
-      this.round++;
-      this.turnIndex = 0;
-
-      // If all rounds are done
-      if (this.round > this.settings.rounds) {
-        this.endGame();
-        return;
-      }
-
-      // Reshuffle turn order for next round
-      this.shuffleArray(this.turnOrder);
-    }
-
-    // Check if the next drawer is still connected
-    const nextDrawer = this.getCurrentDrawerId();
-    if (nextDrawer && !this.players.has(nextDrawer)) {
-      this.advanceTurn();
-      return;
-    }
-
-    this.startPickingPhase();
-  }
-
-  private endGame() {
-    this.phase = "gameEnd";
-    this.stopTimer();
-
-    const scores: Record<string, number> = {};
-    for (const [id, player] of this.players) {
-      scores[id] = player.score;
-    }
-
-    this.broadcast({ type: "game-end", scores });
-  }
-
-  private handleRematch(conn: Connection) {
-    if (conn.id !== this.hostId) return;
-    if (this.phase !== "gameEnd") return;
-
-    // Reset and restart as if host clicked start again
-    for (const player of this.players.values()) {
-      player.score = 0;
-      player.hasGuessedCorrectly = false;
-    }
-
-    this.round = 1;
-    this.turnIndex = 0;
-    this.phase = "lobby";
-
-    if (this.settings.gameMode === "geo") {
-      this.startGeoGame();
-    } else {
-      this.turnOrder = Array.from(this.players.keys());
-      this.shuffleArray(this.turnOrder);
-      this.phase = "picking";
-      this.broadcast({ type: "game-started", game: this.getGameStateFor(null) });
-      this.startPickingPhase();
-    }
-  }
-
-  private handleUndoStroke(conn: Connection) {
-    if (this.phase !== "drawing") return;
-    if (conn.id !== this.getCurrentDrawerId()) return;
-    if (this.strokes.length === 0) return;
-    this.strokes.pop();
-    this.broadcastExcept(conn.id, { type: "undo-stroke" });
-  }
-
-  private handleKick(conn: Connection, targetId: string) {
-    if (conn.id !== this.hostId) return;
-    if (targetId === this.hostId) return; // can't kick yourself
-    const target = this.room.getConnection(targetId);
-    if (target) target.close();
-  }
-
-  private handleEndGameEarly(conn: Connection) {
-    if (conn.id !== this.hostId) return;
-    if (this.phase === "lobby") return;
-
-    this.stopTimer();
-    this.phase = "lobby";
-    this.round = 0;
-    for (const player of this.players.values()) {
-      player.score = 0;
-      player.hasGuessedCorrectly = false;
-    }
-    this.broadcastPhaseChange();
-  }
-
-  // --- GeoGuess Flow ---
-
-  private handleGeoGuess(conn: Connection, position: LatLng) {
-    if (this.phase !== "geoGuessing") return;
-    if (this.geoGuesses.has(conn.id)) return; // already guessed
-
-    this.geoGuesses.set(conn.id, position);
-    this.broadcast({ type: "player-guessed", playerId: conn.id });
-
-    // Check if all players have guessed
-    const allGuessed = Array.from(this.players.keys()).every((id) =>
-      this.geoGuesses.has(id)
-    );
-    if (allGuessed) {
-      this.endGeoRound();
-    }
-  }
-
-  private startGeoGame() {
-    this.phase = "geoGuessing";
-    this.broadcast({ type: "game-started", game: this.getGameStateFor(null) });
-    this.startGeoRound();
-  }
-
-  private startGeoRound() {
-    this.phase = "geoGuessing";
-    this.geoGuesses.clear();
-    this.geoHint = null;
-
-    // Generate a random location each round
-    this.currentGeoLocation = generateRandomLocation();
-    const location = this.currentGeoLocation;
-
-    this.broadcastPhaseChange();
-
-    // Start timer
-    this.startTimer(this.settings.geoTime, () => {
-      this.endGeoRound();
-    });
-
-    // Schedule geo hints: continent at 33% elapsed, country at 66% elapsed
-    const geoTime = this.settings.geoTime;
-    const continent = location.continent;
-    // Extract country from "City, Country" format
-    const country = location.name.includes(",")
-      ? location.name.split(",").pop()!.trim()
-      : null;
-
-    setTimeout(() => {
-      if (this.phase !== "geoGuessing" || this.currentGeoLocation !== location) return;
-      this.geoHint = `Continent: ${continent}`;
-      this.broadcast({ type: "geo-hint", hint: this.geoHint });
-    }, geoTime * 0.33 * 1000);
-
-    if (country) {
-      setTimeout(() => {
-        if (this.phase !== "geoGuessing" || this.currentGeoLocation !== location) return;
-        this.geoHint = `Country: ${country}`;
-        this.broadcast({ type: "geo-hint", hint: this.geoHint });
-      }, geoTime * 0.66 * 1000);
-    }
-  }
-
-  private endGeoRound() {
-    this.stopTimer();
-
-    if (!this.currentGeoLocation) return;
-
-    const location = this.currentGeoLocation;
-    const results: GeoGuessResult[] = [];
-
-    for (const [id, player] of this.players) {
-      const guess = this.geoGuesses.get(id);
-      let distance: number;
-      let points: number;
-
-      if (guess) {
-        distance = this.haversineDistance(guess, location.position);
-        points = Math.round(5000 * Math.exp(-distance / 3000));
-      } else {
-        // No guess = 0 points, max distance
-        distance = 20000;
-        points = 0;
-      }
-
-      player.score += points;
-      results.push({
-        playerId: id,
-        playerName: player.name,
-        guess: guess ?? { lat: 0, lng: 0 },
-        distance,
-        points,
-      });
-    }
-
-    // Sort by points descending
-    results.sort((a, b) => b.points - a.points);
-
-    const scores: Record<string, number> = {};
-    for (const [id, player] of this.players) {
-      scores[id] = player.score;
-    }
-
-    this.phase = "geoResults";
-    this.broadcast({
-      type: "geo-round-results",
-      results,
-      location,
-      scores,
-    });
-
-    // After 8 seconds, advance to next round or end game
-    setTimeout(() => {
-      this.round++;
-      if (this.round > this.settings.rounds) {
-        this.endGame();
-      } else {
-        this.startGeoRound();
-      }
-    }, 8000);
-  }
-
-  private haversineDistance(a: LatLng, b: LatLng): number {
-    const R = 6371; // Earth radius in km
-    const toRad = (deg: number) => (deg * Math.PI) / 180;
-    const dLat = toRad(b.lat - a.lat);
-    const dLng = toRad(b.lng - a.lng);
-    const sinLat = Math.sin(dLat / 2);
-    const sinLng = Math.sin(dLng / 2);
-    const h =
-      sinLat * sinLat +
-      Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * sinLng * sinLng;
-    return R * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
-  }
-
-  // --- Helpers ---
-
-  private getCurrentDrawerId(): string | null {
-    return this.turnOrder[this.turnIndex] ?? null;
-  }
-
-  private getGameStateFor(connectionId: string | null): GameState {
-    const drawerId = this.getCurrentDrawerId();
-    const isDrawer = connectionId === drawerId;
-
-    return {
-      phase: this.phase,
-      currentDrawer: drawerId,
-      currentWord: isDrawer ? this.currentWord : null,
-      wordLength: this.currentWord?.length ?? null,
-      hint: this.hintString,
-      timeLeft: this.timeLeft,
-      round: this.round,
-      totalRounds: this.settings.rounds,
-      scores: Object.fromEntries(
-        Array.from(this.players.entries()).map(([id, p]) => [id, p.score])
-      ),
-      strokes: this.strokes,
-      // GeoGuess fields
-      geoLocation: this.currentGeoLocation
-        ? { lat: this.currentGeoLocation.position.lat, lng: this.currentGeoLocation.position.lng, heading: this.currentGeoLocation.heading }
-        : null,
-      geoGuesses: [],
-      geoLocationName: null, // only revealed in results
-      geoHint: this.geoHint,
-    };
-  }
-
-  private broadcastPhaseChange() {
-    // Send personalized game state to each player (drawer sees the word)
-    for (const conn of this.room.getConnections()) {
-      const msg: ServerMessage = {
-        type: "phase-change",
-        game: this.getGameStateFor(conn.id),
-      };
-      conn.send(JSON.stringify(msg));
-    }
-  }
-
-  private startTimer(seconds: number, onEnd: () => void) {
-    this.stopTimer();
-    this.timeLeft = seconds;
-
-    this.timerInterval = setInterval(() => {
-      this.timeLeft--;
-      this.broadcast({ type: "timer-tick", timeLeft: this.timeLeft });
-
-      if (this.timeLeft <= 0) {
-        this.stopTimer();
-        onEnd();
-      }
-    }, 1000);
-  }
-
-  private stopTimer() {
-    if (this.timerInterval) {
-      clearInterval(this.timerInterval);
-      this.timerInterval = null;
-    }
-  }
-
-  private scheduleHints() {
-    if (!this.currentWord || this.settings.hints === 0) return;
-
-    const word = this.currentWord;
-    const letterIndices = word
-      .split("")
-      .map((ch, i) => (ch !== " " ? i : -1))
-      .filter((i) => i !== -1);
-
-    const hintInterval = Math.floor(
-      this.settings.drawTime / (this.settings.hints + 1)
-    );
-
-    for (let h = 1; h <= this.settings.hints; h++) {
-      setTimeout(() => {
-        if (this.phase !== "drawing" || this.currentWord !== word) return;
-
-        this.hintsRevealed = h;
-        // Reveal h random letters
-        const shuffledIndices = [...letterIndices];
-        this.shuffleArray(shuffledIndices);
-        const revealCount = Math.min(h, shuffledIndices.length);
-        const revealed = shuffledIndices.slice(0, revealCount);
-
-        this.hintString = this.generateHint(word, 0, revealed);
-        this.broadcast({ type: "hint-update", hint: this.hintString });
-      }, hintInterval * h * 1000);
-    }
-  }
-
-  private generateHint(
-    word: string,
-    _revealCount: number,
-    revealedIndices: number[] = []
-  ): string {
-    return word
-      .split("")
-      .map((ch, i) => {
-        if (ch === " ") return "  ";
-        if (revealedIndices.includes(i)) return ch;
-        return "_";
-      })
-      .join(" ");
-  }
-
-  private pickRandomWords(count: number): string[] {
-    let pool = WORDS_EN;
-
-    if (this.settings.useCustomWords && this.settings.customWords.trim()) {
-      const custom = this.settings.customWords
-        .split(/[,\n]/)
-        .map((w) => w.trim())
-        .filter((w) => w.length > 0);
-      if (custom.length >= count) {
-        pool = custom;
-      }
-    } else if (this.settings.selectedCategories?.length > 0) {
-      const filtered: string[] = [];
-      for (const cat of this.settings.selectedCategories) {
-        const words = WORD_CATEGORIES[cat as keyof typeof WORD_CATEGORIES];
-        if (words) filtered.push(...words);
-      }
-      if (filtered.length >= count) pool = filtered;
-    }
-
-    const shuffled = [...pool];
-    this.shuffleArray(shuffled);
-    return shuffled.slice(0, count);
-  }
-
   private shuffleArray<T>(arr: T[]) {
     for (let i = arr.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -770,16 +755,28 @@ export default class RoomServer implements Server {
     }
   }
 
+  /** Send that tolerates sockets which closed a moment ago (e.g. right after a kick) */
+  private safeSend(conn: Connection, data: string) {
+    try {
+      conn.send(data);
+    } catch {
+      // socket already closed; onClose will clean up
+    }
+  }
+
+  private send(conn: Connection, message: ServerMessage) {
+    this.safeSend(conn, JSON.stringify(message));
+  }
+
   private broadcast(message: ServerMessage) {
-    this.room.broadcast(JSON.stringify(message));
+    const data = JSON.stringify(message);
+    for (const conn of this.room.getConnections()) this.safeSend(conn, data);
   }
 
   private broadcastExcept(excludeId: string, message: ServerMessage) {
     const data = JSON.stringify(message);
     for (const conn of this.room.getConnections()) {
-      if (conn.id !== excludeId) {
-        conn.send(data);
-      }
+      if (conn.id !== excludeId) this.safeSend(conn, data);
     }
   }
 }
