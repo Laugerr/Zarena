@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import type { LatLng } from "@/lib/types";
 import { MapContainer, TileLayer, Marker, useMapEvents } from "react-leaflet";
 import L from "leaflet";
@@ -31,20 +31,7 @@ function ClickHandler({ onSelect }: { onSelect: (latlng: LatLng) => void }) {
 
 export default function GeoGuessMap({ onGuess, hasGuessed, disabled }: GeoGuessMapProps) {
   const [selected, setSelected] = useState<LatLng | null>(null);
-  const [mounted, setMounted] = useState(false);
   const [expanded, setExpanded] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  if (!mounted) {
-    return (
-      <div className="w-full h-full rounded-2xl bg-surface-light flex items-center justify-center">
-        <span className="text-foreground/30 text-sm">Loading map...</span>
-      </div>
-    );
-  }
 
   return (
     <>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useState } from "react";
+import { Fragment } from "react";
 import Link from "next/link";
 import type { GeoGuessResult, GeoLocation } from "@/lib/types";
 import { MapContainer, TileLayer, Marker, Polyline, Popup } from "react-leaflet";
@@ -29,12 +29,6 @@ type GeoResultsProps = {
 };
 
 export default function GeoResults({ results, location, scores, myId }: GeoResultsProps) {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
   return (
     <div className="flex flex-1 min-h-0 flex-col gap-2 sm:gap-3 p-2 sm:p-3 bg-gradient-game overflow-hidden">
       {/* Location name reveal + home button */}
@@ -55,60 +49,54 @@ export default function GeoResults({ results, location, scores, myId }: GeoResul
       <div className="flex flex-1 gap-2 sm:gap-3 min-h-0 flex-col lg:flex-row overflow-hidden">
         {/* Results map */}
         <div className="flex-1 min-h-[200px] sm:min-h-0 glass rounded-2xl overflow-hidden">
-          {mounted ? (
-            <MapContainer
-              center={[location.position.lat, location.position.lng]}
-              zoom={3}
-              className="w-full h-full"
-              style={{ background: "#14142b", minHeight: "250px" }}
-              attributionControl={false}
+          <MapContainer
+            center={[location.position.lat, location.position.lng]}
+            zoom={3}
+            className="w-full h-full"
+            style={{ background: "#14142b", minHeight: "250px" }}
+            attributionControl={false}
+          >
+            <TileLayer url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" />
+
+            {/* Actual location marker */}
+            <Marker
+              position={[location.position.lat, location.position.lng]}
+              icon={actualIcon}
             >
-              <TileLayer url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" />
+              <Popup>{location.name}</Popup>
+            </Marker>
 
-              {/* Actual location marker */}
-              <Marker
-                position={[location.position.lat, location.position.lng]}
-                icon={actualIcon}
-              >
-                <Popup>{location.name}</Popup>
-              </Marker>
+            {/* Player guess markers + lines */}
+            {results.map((r) => {
+              if (r.distance >= 20000) return null; // no guess
+              const guessIcon = new L.DivIcon({
+                html: `<div style="background:${r.playerId === myId ? '#7c3aed' : '#ec4899'};width:12px;height:12px;border-radius:50%;border:2px solid white;"></div>`,
+                iconSize: [12, 12],
+                iconAnchor: [6, 6],
+                className: "",
+              });
 
-              {/* Player guess markers + lines */}
-              {results.map((r) => {
-                if (r.distance >= 20000) return null; // no guess
-                const guessIcon = new L.DivIcon({
-                  html: `<div style="background:${r.playerId === myId ? '#7c3aed' : '#ec4899'};width:12px;height:12px;border-radius:50%;border:2px solid white;"></div>`,
-                  iconSize: [12, 12],
-                  iconAnchor: [6, 6],
-                  className: "",
-                });
-
-                return (
-                  <Fragment key={r.playerId}>
-                    <Marker position={[r.guess.lat, r.guess.lng]} icon={guessIcon}>
-                      <Popup>
-                        {r.playerName}: {formatDistance(r.distance)} ({r.points} pts)
-                      </Popup>
-                    </Marker>
-                    <Polyline
-                      positions={[
-                        [r.guess.lat, r.guess.lng],
-                        [location.position.lat, location.position.lng],
-                      ]}
-                      color={r.playerId === myId ? "#7c3aed" : "#ec4899"}
-                      weight={2}
-                      opacity={0.5}
-                      dashArray="5,10"
-                    />
-                  </Fragment>
-                );
-              })}
-            </MapContainer>
-          ) : (
-            <div className="w-full h-full flex items-center justify-center">
-              <span className="text-foreground/30">Loading map...</span>
-            </div>
-          )}
+              return (
+                <Fragment key={r.playerId}>
+                  <Marker position={[r.guess.lat, r.guess.lng]} icon={guessIcon}>
+                    <Popup>
+                      {r.playerName}: {formatDistance(r.distance)} ({r.points} pts)
+                    </Popup>
+                  </Marker>
+                  <Polyline
+                    positions={[
+                      [r.guess.lat, r.guess.lng],
+                      [location.position.lat, location.position.lng],
+                    ]}
+                    color={r.playerId === myId ? "#7c3aed" : "#ec4899"}
+                    weight={2}
+                    opacity={0.5}
+                    dashArray="5,10"
+                  />
+                </Fragment>
+              );
+            })}
+          </MapContainer>
         </div>
 
         {/* Leaderboard */}
