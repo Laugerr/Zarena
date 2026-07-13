@@ -118,14 +118,107 @@
 
 ---
 
+## 🛡️ v1.3 — Stability & Security ✅
+
+> A full bug hunt with scripted multiplayer tests: rooms no longer break, and the server stops trusting clients.
+
+### 🔌 Rooms That Don't Break
+
+- [x] 🪪 **Stable player ID** — refreshing or losing Wi-Fi no longer turns you into a "ghost"
+- [x] ⏳ **30s reconnect grace** — come back within 30 seconds and keep your seat and score
+- [x] 👑 **Host handover announced** — the new host gets the crown and the controls (rooms used to soft-lock)
+- [x] 🏷️ Host badge follows the real host, not whoever is first in the list
+- [x] ⏱️ **One room reset** cancels every pending timer — ending a game no longer restarts it 5–8s later
+- [x] 🦵 **Real kick** — kicked players see "You were kicked" and can't rejoin
+- [x] 🚪 **Room full** screen when the player limit is reached
+- [x] 🚦 Game returns to the lobby when fewer than 2 players are left
+- [x] ↩️ **Undo fixed** — no longer wipes the drawer's whole canvas; drawer and guessers stay in sync
+- [x] 🗺️ Maps load only in the browser — room links no longer return HTTP 500
+- [x] 🔕 Timer tick sound only plays while drawing or guessing
+
+### 🔒 Server Safety
+
+- [x] 🧹 Malformed messages are ignored instead of throwing errors
+- [x] 📏 Names (20 chars) and chat (100 chars) are trimmed and capped
+- [x] ⚙️ Settings clamped to sane ranges (rounds, timers, player count, categories)
+- [x] 🖌️ Strokes validated (points, colors, sizes) and capped per turn
+- [x] 🐢 Rate limits on chat, guesses and actions
+- [x] 🎯 The drawer can only pick one of the offered words
+
+---
+
+## 🎯 v1.4 — Gameplay Fixes 🚧
+
+> Making every round fair, readable and bug-free.
+
+### 🎨 Draw & Guess
+
+- [ ] 💡 Hints add letters each time instead of reshuffling
+- [ ] 🔤 Forgiving guesses — ignore punctuation, spaces and accents ("spiderman" = "Spider-Man")
+- [ ] 🙈 Near-miss guesses containing the answer are hidden from other players
+- [ ] 🔒 Correct guessers can chat with each other again, and the drawer gets a chat box
+- [ ] 🆕 Mid-game joiners are added to the turn order
+- [ ] ⏳ Live countdown on the round-end and Geo results screens, and correct screens for late joiners
+
+### 🏠 Lobby
+
+- [ ] 👀 Guests see the same game lobby and settings as the host
+
+### 🧹 Cleanup
+
+- [ ] ✅ Fix the remaining lint errors
+- [ ] 📚 Remove duplicate words from the word list
+- [ ] 🗑️ Stop tracking `.partykit/` state and the old favicon in git
+
+---
+
+## ✨ v1.5 — Feel & Fun 🚧
+
+> Making every round feel alive.
+
+- [ ] ⚡ **Live drawing** — guessers see strokes as they're drawn
+- [ ] 🎞️ **Timelapse replay** of the drawing at round end
+- [ ] 🖼️ **End-of-game gallery** of every drawing, saveable as an image
+- [ ] 😂 **Emoji reactions** floating over the canvas + "Best drawing" votes
+- [ ] 🔥 Bonus points for the first guess, guessing streaks and clear drawings
+- [ ] 🏅 Fun end-of-game titles — "Fastest guesser", "Picasso", "So close ×5"
+- [ ] 🔇 Mute toggle for sounds
+- [ ] 🖼️ Lighter homepage images (`next/image` + WebP)
+
+---
+
+## 🌍 v1.6 — GeoGuess Upgrade 🚧
+
+> Better locations, fairer hints, more ways to play.
+
+- [ ] 📸 Locations picked from pre-checked Street View panoramas — no blank screens
+- [ ] 🧭 Softer hints instead of naming the country
+- [ ] ⚖️ More balanced regions (more Africa, Oceania, South America)
+- [ ] 🗺️ **Region packs** — Europe only, Asia only…
+- [ ] 🏳️ **Guess-the-country mode**
+- [ ] 🔥 **Streak mode** — how many countries in a row?
+
+---
+
+## 🚀 v2.0 — Party Edition 🚧
+
+> More modes, more players, more party.
+
+- [ ] 🎲 **Party mode** — rotate games automatically
+- [ ] 👀 **Spectator mode** — watch without playing
+- [ ] ⚡ **Speed round** — 20-second turns
+- [ ] 🤝 **Team mode**
+- [ ] 🧪 Automated test suite (`npm test`) for the server and browser
+- [ ] 📖 README refresh (Next.js 16) + v2.0 release notes
+
+---
+
 ## 🔮 Roadmap — Future Ideas
 
 > Things that would make Zarena even better. No timeline, just ideas.
 
 ### 🎮 Gameplay
 
-- [ ] 👀 Spectator mode — watch without playing
-- [ ] 🎞️ Drawing replay / timelapse after round end
 - [ ] 📜 Round history — see previous words in the session
 - [ ] 🌡️ Difficulty presets — Easy / Normal / Hard (word pools + time)
 - [ ] ⚡ Sudden death mode — one guess limit per player
@@ -139,7 +232,6 @@
 
 ### 🌍 GeoGuess
 
-- [ ] 🌎 Region lock — play only cities from a specific continent or country
 - [ ] 🏙️ City-only mode vs. countryside mode
 - [ ] 🗺️ Show heading/bearing hint after 80% of time
 - [ ] 📡 Multiplayer Street View navigation — everyone explores together
@@ -147,7 +239,6 @@
 ### 🏘️ Social
 
 - [ ] 🏘️ Public room browser — browse open rooms without a code
-- [ ] 🎲 Party queue — rotate game modes automatically
 - [ ] 🧩 Additional games beyond Draw & Guess and GeoGuess
 - [ ] 🏆 Persistent leaderboard across sessions
 - [ ] 🌓 Dark / light mode toggle
@@ -155,4 +246,4 @@
 
 ---
 
-*Last updated: April 2026 🗓️*
+*Last updated: December 2026 🗓️*
