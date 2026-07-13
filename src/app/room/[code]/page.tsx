@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import usePartySocket from "partysocket/react";
 import { generateName } from "@/lib/names";
 import { DEFAULT_SETTINGS } from "@/lib/types";
@@ -26,8 +27,14 @@ import ChatBox, { type ChatEntry } from "@/components/ChatBox";
 import WordPicker from "@/components/WordPicker";
 import Scoreboard from "@/components/Scoreboard";
 import GeoStreetView from "@/components/GeoStreetView";
-import GeoGuessMap from "@/components/GeoGuessMap";
-import GeoResults from "@/components/GeoResults";
+// Leaflet touches `window` at import time, so the map components must only load in the browser
+const MapLoading = () => (
+  <div className="flex h-full w-full items-center justify-center rounded-2xl bg-surface-light">
+    <span className="text-sm text-foreground/30">Loading map...</span>
+  </div>
+);
+const GeoGuessMap = dynamic(() => import("@/components/GeoGuessMap"), { ssr: false, loading: MapLoading });
+const GeoResults = dynamic(() => import("@/components/GeoResults"), { ssr: false, loading: MapLoading });
 import DrawRoundEnd from "@/components/DrawRoundEnd";
 
 function formatTimer(seconds: number): string {
@@ -154,8 +161,21 @@ function NameGate({
   );
 }
 
+/** Stable per-tab player id: survives refreshes and reconnects, so the server can restore the seat */
+function getPlayerId(): string {
+  const KEY = "zarena-player-id";
+  let id = sessionStorage.getItem(KEY);
+  if (!id) {
+    id = crypto.randomUUID();
+    sessionStorage.setItem(KEY, id);
+  }
+  return id;
+}
+
 function RoomSession({ code, name }: { code: string; name: string }) {
-  const hasSentJoin = useRef(false);
+  const [playerId] = useState(getPlayerId);
+  const [rejected, setRejected] = useState<"kicked" | "full" | null>(null);
+  const socketRef = useRef<{ send: (data: string) => void } | null>(null);
 
   const [lobbyView, setLobbyView] = useState<"hub" | "draw" | "geo">("hub");
   const [players, setPlayers] = useState<Player[]>([]);
@@ -199,7 +219,13 @@ function RoomSession({ code, name }: { code: string; name: string }) {
   const socket = usePartySocket({
     host: process.env.NEXT_PUBLIC_PARTYKIT_HOST ?? "localhost:1999",
     room: code,
-    onOpen() { setIsConnected(true); },
+    id: playerId,
+    onOpen() {
+      setIsConnected(true);
+      // (Re)join on every open: the server restores our seat and score after a reconnect
+      const joinMsg: ClientMessage = { type: "join", name };
+      socketRef.current?.send(JSON.stringify(joinMsg));
+    },
     onClose() { setIsConnected(false); },
     onMessage(event) {
       const msg = JSON.parse(event.data) as ServerMessage;
@@ -216,15 +242,41 @@ function RoomSession({ code, name }: { code: string; name: string }) {
           break;
 
         case "player-joined":
-          setPlayers((prev) => [...prev, msg.player]);
+          setPlayers((prev) =>
+            prev.some((p) => p.id === msg.player.id)
+              ? prev.map((p) => (p.id === msg.player.id ? msg.player : p))
+              : [...prev, msg.player]
+          );
           setHostId(msg.hostId);
           addChatEntry({
             type: "system",
-            text: `${msg.player.name} joined the room`,
+            text: msg.rejoined ? `${msg.player.name} is back` : `${msg.player.name} joined the room`,
           });
           break;
 
+        case "player-status":
+          setPlayers((prev) => prev.map((p) => (p.id === msg.id ? { ...p, connected: msg.connected } : p)));
+          if (!msg.connected) {
+            const who = playersRef.current.find((p) => p.id === msg.id);
+            if (who) addChatEntry({ type: "system", text: `${who.name} disconnected…` });
+          }
+          break;
+
+        case "host-changed": {
+          setHostId(msg.hostId);
+          const newHost = playersRef.current.find((p) => p.id === msg.hostId);
+          if (newHost) addChatEntry({ type: "system", text: `👑 ${newHost.name} is now the host` });
+          break;
+        }
+
+        case "rejected":
+          setRejected(msg.reason);
+          // Stop partysocket from reconnecting us
+          socket.close();
+          break;
+
         case "player-left":
+          setHostId(msg.hostId);
           setPlayers((prev) => {
             const leaving = prev.find((p) => p.id === msg.id);
             if (leaving) {
@@ -285,7 +337,13 @@ function RoomSession({ code, name }: { code: string; name: string }) {
 
         case "timer-tick":
           setGame((prev) => (prev ? { ...prev, timeLeft: msg.timeLeft } : null));
-          if (msg.timeLeft <= 10 && msg.timeLeft > 0) playTick();
+          if (
+            msg.timeLeft <= 10 &&
+            msg.timeLeft > 0 &&
+            (gameRef.current?.phase === "drawing" || gameRef.current?.phase === "geoGuessing")
+          ) {
+            playTick();
+          }
           break;
 
         case "draw-stroke":
@@ -302,7 +360,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
               p.id === msg.playerId ? { ...p, hasGuessedCorrectly: true } : p
             );
             const drawerId = gameRef.current?.currentDrawer;
-            const nonDrawers = updated.filter((p) => p.id !== drawerId);
+            const nonDrawers = updated.filter((p) => p.id !== drawerId && p.connected);
             if (nonDrawers.length > 0 && nonDrawers.every((p) => p.hasGuessedCorrectly)) {
               setTimeout(() => addChatEntry({ type: "system", text: "🎉 Everyone got it!" }), 0);
             }
@@ -413,17 +471,11 @@ function RoomSession({ code, name }: { code: string; name: string }) {
     },
   });
 
-  // Send join message on connect
   useEffect(() => {
-    if (socket && !hasSentJoin.current) {
-      const joinMsg: ClientMessage = { type: "join", name };
-      socket.send(JSON.stringify(joinMsg));
-      hasSentJoin.current = true;
-    }
-  }, [socket, name]);
+    socketRef.current = socket;
+  }, [socket]);
 
-
-  const myId = socket.id;
+  const myId = playerId;
 
   function send(msg: ClientMessage) {
     socket.send(JSON.stringify(msg));
@@ -432,6 +484,31 @@ function RoomSession({ code, name }: { code: string; name: string }) {
   const isHost = myId === hostId;
   const phase = game?.phase ?? "lobby";
   const isDrawer = game?.currentDrawer === myId;
+
+  // --- KICKED / ROOM FULL ---
+  if (rejected) {
+    return (
+      <main className="relative flex flex-1 min-h-0 flex-col items-center justify-center gap-6 bg-dots p-6">
+        <div className="animate-float text-6xl">{rejected === "kicked" ? "🥾" : "🚪"}</div>
+        <div className="text-center animate-slide-up">
+          <h2 className="text-2xl font-black text-danger">
+            {rejected === "kicked" ? "You were kicked" : "Room is full"}
+          </h2>
+          <p className="mt-2 text-foreground/40">
+            {rejected === "kicked"
+              ? "The host removed you from this room."
+              : "This room has reached its player limit."}
+          </p>
+        </div>
+        <Link
+          href="/"
+          className="rounded-2xl bg-gradient-main px-6 py-3 text-sm font-black text-white transition-all hover:scale-[1.03] active:scale-[0.97]"
+        >
+          🏠 Back to Home
+        </Link>
+      </main>
+    );
+  }
 
   // --- CONNECTION LOST ---
   if (!isConnected) {
@@ -464,6 +541,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
           players={players}
           settings={settings}
           isHost={isHost}
+          hostId={hostId}
           myId={myId}
           chatEntries={chatEntries}
           onChat={(text) => send({ type: "chat", text })}
@@ -485,6 +563,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
           players={players}
           settings={settings}
           isHost={isHost}
+          hostId={hostId}
           myId={myId}
           chatEntries={chatEntries}
           onChat={(text) => send({ type: "chat", text })}
@@ -505,6 +584,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
         players={players}
         settings={settings}
         isHost={isHost}
+        hostId={hostId}
         myId={myId}
         chatEntries={chatEntries}
         onChat={(text) => send({ type: "chat", text })}
@@ -783,7 +863,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
           )}
           {isDrawer && phase === "drawing" && (
             <span className="text-xs font-bold text-foreground/40">
-              {players.filter((p) => p.hasGuessedCorrectly).length}/{players.length - 1} guessed
+              {players.filter((p) => p.hasGuessedCorrectly).length}/{players.filter((p) => p.connected && p.id !== game.currentDrawer).length} guessed
             </span>
           )}
         </div>
@@ -874,7 +954,10 @@ function RoomSession({ code, name }: { code: string; name: string }) {
           <Canvas
             isDrawer={isDrawer && phase === "drawing"}
             strokes={strokes}
-            onStroke={(stroke) => send({ type: "draw-stroke", stroke })}
+            onStroke={(stroke) => {
+              setStrokes((prev) => [...prev, stroke]);
+              send({ type: "draw-stroke", stroke });
+            }}
             onClear={() => { setStrokes([]); send({ type: "clear-canvas" }); }}
             onUndo={() => { setStrokes((prev) => prev.slice(0, -1)); send({ type: "undo-stroke" }); }}
           />

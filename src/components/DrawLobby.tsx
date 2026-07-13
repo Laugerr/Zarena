@@ -12,6 +12,7 @@ type DrawLobbyProps = {
   players: Player[];
   settings: RoomSettings;
   isHost: boolean;
+  hostId: string;
   myId: string;
   chatEntries: ChatEntry[];
   onChat: (text: string) => void;
@@ -40,6 +41,7 @@ export default function DrawLobby({
   players,
   settings,
   isHost,
+  hostId,
   myId,
   chatEntries,
   onChat,
@@ -278,7 +280,7 @@ export default function DrawLobby({
           </h2>
           <div className="flex-1 min-h-0 overflow-y-auto">
             <ul className="flex flex-col gap-2 stagger">
-              {players.map((p, i) => (
+              {players.map((p) => (
                 <li
                   key={p.id}
                   className="animate-slide-up flex items-center gap-3 rounded-2xl bg-surface-light/50 px-4 py-3 transition-all hover:bg-surface-lighter/50"
@@ -287,7 +289,7 @@ export default function DrawLobby({
                     {getAvatar(p.id)}
                   </div>
                   <span className="font-bold truncate">{p.name}</span>
-                  {i === 0 ? (
+                  {p.id === hostId ? (
                     <span className="ml-auto shrink-0 rounded-lg bg-warning/20 px-2 py-0.5 text-[10px] font-bold uppercase text-warning">
                       👑 Host
                     </span>
