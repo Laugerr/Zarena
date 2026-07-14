@@ -15,7 +15,7 @@ const ANIMALS = [
   "pelican", "stork", "hummingbird", "woodpecker", "swan", "goose",
   "rooster", "donkey", "sheep", "goat", "moose", "bison", "porcupine",
   "skunk", "raccoon", "armadillo", "manatee", "piranha", "stingray",
-  "clownfish", "seahorse", "lobster", "praying mantis", "firefly",
+  "clownfish", "seahorse", "praying mantis", "firefly",
 ];
 
 const FOOD_AND_DRINKS = [
@@ -23,7 +23,7 @@ const FOOD_AND_DRINKS = [
   "pasta", "cake", "donut", "cookie", "ice cream", "chocolate", "waffle",
   "pancake", "apple", "banana", "orange", "strawberry", "watermelon",
   "pineapple", "cherry", "grapes", "lemon", "avocado", "corn", "carrot",
-  "broccoli", "tomato", "potato", "mushroom", "onion", "coffee", "tea",
+  "broccoli", "tomato", "potato", "onion", "coffee", "tea",
   "milkshake", "popcorn", "pretzel", "candy", "lollipop", "cupcake",
   "muffin", "bread", "toast", "egg", "bacon", "spaghetti", "burrito",
   "french fries", "nachos", "cheese", "honey", "butter", "croissant",
@@ -112,12 +112,12 @@ const BRANDS_AND_LOGOS = [
 ];
 
 const ACTIONS = [
-  "sleeping", "swimming", "dancing", "singing", "cooking", "painting",
+  "sleeping", "waving", "dancing", "singing", "cooking", "painting",
   "running", "jumping", "flying", "falling", "eating", "drinking",
   "hugging", "crying", "laughing", "reading", "writing", "throwing",
-  "catching", "climbing", "surfing", "skating", "fishing", "gardening",
+  "catching", "digging", "kicking", "skating", "sweeping", "gardening",
   "camping", "typing", "driving", "sneezing", "yawning", "thinking",
-  "praying", "meditating", "stretching", "weightlifting", "juggling",
+  "praying", "meditating", "stretching", "whistling", "juggling",
 ];
 
 export const WORD_CATEGORIES = {
@@ -143,7 +143,8 @@ export function getWordCategory(word: string): string | null {
   return null;
 }
 
-export const WORDS_EN: string[] = [
+// Set guards against a word accidentally listed in two categories
+export const WORDS_EN: string[] = [...new Set([
   ...ANIMALS,
   ...FOOD_AND_DRINKS,
   ...OBJECTS,
@@ -154,4 +155,4 @@ export const WORDS_EN: string[] = [
   ...FANTASY_AND_CHARACTERS,
   ...BRANDS_AND_LOGOS,
   ...ACTIONS,
-];
+])];
