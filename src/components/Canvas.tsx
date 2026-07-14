@@ -40,24 +40,25 @@ export default function Canvas({ isDrawer, strokes, onStroke, onClear, onUndo }:
   const currentPoints = useRef<{ x: number; y: number }[]>([]);
   const lineStartRef  = useRef<{ x: number; y: number } | null>(null);
   const lastPosRef    = useRef<{ x: number; y: number } | null>(null);
-  const scaleRef      = useRef(1); // canvas CSS px / logical px
 
   const [tool,      setTool]      = useState<Tool>("pen");
   const [color,     setColor]     = useState("#000000");
   const [size,      setSize]      = useState(6);
   const [cursorPos, setCursorPos] = useState<{ x: number; y: number } | null>(null);
+  const [scale,     setScale]     = useState(1); // canvas CSS px / logical px
 
   const activeColor = tool === "eraser" ? "#FFFFFF" : color;
 
   // ── Scale tracking ────────────────────────────────────────────────────────
   useEffect(() => {
-    function updateScale() {
-      const c = canvasRef.current;
-      if (c) scaleRef.current = c.getBoundingClientRect().width / c.width;
-    }
-    updateScale();
-    window.addEventListener("resize", updateScale);
-    return () => window.removeEventListener("resize", updateScale);
+    const c = canvasRef.current;
+    if (!c) return;
+    // Fires once on observe and again whenever the canvas is resized by the layout
+    const observer = new ResizeObserver(() => {
+      setScale(c.getBoundingClientRect().width / c.width);
+    });
+    observer.observe(c);
+    return () => observer.disconnect();
   }, []);
 
   // ── Redraw ────────────────────────────────────────────────────────────────
@@ -272,7 +273,7 @@ export default function Canvas({ isDrawer, strokes, onStroke, onClear, onUndo }:
   }
 
   // ── Cursor size in CSS px ─────────────────────────────────────────────────
-  const cssCursorSize = Math.max(size * scaleRef.current, 4);
+  const cssCursorSize = Math.max(size * scale, 4);
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (

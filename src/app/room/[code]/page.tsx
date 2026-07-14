@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -44,31 +44,34 @@ function formatTimer(seconds: number): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
+const noopSubscribe = () => () => {};
+
 export default function RoomPage() {
   const { code } = useParams<{ code: string }>();
   const searchParams = useSearchParams();
-  const [name, setName] = useState<string | null>(null);
+  const nameKey = `zarena-name-${code}`;
+  const fromUrl = searchParams.get("name")?.trim() || null;
+  // sessionStorage only exists in the browser: the server snapshot is null, the client reads the saved name
+  const storedName = useSyncExternalStore(
+    noopSubscribe,
+    () => sessionStorage.getItem(nameKey),
+    () => null
+  );
+  const [chosenName, setChosenName] = useState<string | null>(null);
+  const name = chosenName ?? fromUrl ?? storedName;
 
+  // A name passed in the URL is saved for this room, then removed from the address bar
   useEffect(() => {
-    const fromUrl = searchParams.get("name")?.trim();
-    if (fromUrl) {
-      sessionStorage.setItem(`zarena-name-${code}`, fromUrl);
-      setName(fromUrl);
-      window.history.replaceState({}, "", `/room/${code}`);
-      return;
-    }
-
-    const stored = sessionStorage.getItem(`zarena-name-${code}`);
-    if (stored) {
-      setName(stored);
-    }
-  }, [searchParams, code]);
+    if (!fromUrl) return;
+    sessionStorage.setItem(nameKey, fromUrl);
+    window.history.replaceState({}, "", `/room/${code}`);
+  }, [fromUrl, nameKey, code]);
 
   function handleChooseName(chosenName: string) {
     const trimmed = chosenName.trim();
     if (!trimmed) return;
-    sessionStorage.setItem(`zarena-name-${code}`, trimmed);
-    setName(trimmed);
+    sessionStorage.setItem(nameKey, trimmed);
+    setChosenName(trimmed);
   }
 
   if (!name) {
