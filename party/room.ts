@@ -685,18 +685,23 @@ export default class RoomServer implements Server {
     if (!this.currentWord || this.settings.hints === 0) return;
 
     const word = this.currentWord;
+    // Only letters and digits get revealed; spaces and punctuation are always visible
     const letterIndices = word
       .split("")
-      .map((ch, i) => (ch !== " " ? i : -1))
+      .map((ch, i) => (/[\p{L}\p{N}]/u.test(ch) ? i : -1))
       .filter((i) => i !== -1);
+    // Shuffle once so every hint keeps the letters already shown and adds a new one
+    this.shuffleArray(letterIndices);
+    // Never give away the whole word
+    const maxReveal = Math.max(0, letterIndices.length - 1);
     const hintInterval = Math.floor(this.settings.drawTime / (this.settings.hints + 1));
 
     for (let h = 1; h <= this.settings.hints; h++) {
+      const count = Math.min(h, maxReveal);
+      if (count === 0) break;
       this.later(() => {
         if (this.phase !== "drawing" || this.currentWord !== word) return;
-        const shuffled = [...letterIndices];
-        this.shuffleArray(shuffled);
-        this.hintString = this.generateHint(word, shuffled.slice(0, Math.min(h, shuffled.length)));
+        this.hintString = this.generateHint(word, letterIndices.slice(0, count));
         this.broadcast({ type: "hint-update", hint: this.hintString });
       }, hintInterval * h * 1000);
     }
@@ -705,7 +710,9 @@ export default class RoomServer implements Server {
   private generateHint(word: string, revealedIndices: number[] = []): string {
     return word
       .split("")
-      .map((ch, i) => (ch === " " ? "  " : revealedIndices.includes(i) ? ch : "_"))
+      .map((ch, i) =>
+        ch === " " ? "  " : !/[\p{L}\p{N}]/u.test(ch) || revealedIndices.includes(i) ? ch : "_"
+      )
       .join(" ");
   }
 
