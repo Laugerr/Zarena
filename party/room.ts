@@ -13,6 +13,7 @@ import type {
 import { DEFAULT_SETTINGS } from "../src/lib/types";
 import { WORDS_EN, WORD_CATEGORIES } from "../src/lib/words";
 import { generateRandomLocation } from "../src/lib/locations";
+import { judgeGuess } from "./guess";
 import {
   LIMITS,
   RateLimiter,
@@ -388,10 +389,9 @@ export default class RoomServer implements Server {
     if (!text) return;
     if (!this.chatLimiter.allow(conn.id)) return;
 
-    const guess = text.toLowerCase();
-    const answer = this.currentWord?.toLowerCase() ?? "";
+    const verdict = judgeGuess(text, this.currentWord ?? "");
 
-    if (guess === answer) {
+    if (verdict === "correct") {
       this.correctGuessers.add(conn.id);
       player.hasGuessedCorrectly = true;
 
@@ -408,10 +408,7 @@ export default class RoomServer implements Server {
     } else {
       this.broadcast({ type: "chat-message", playerId: conn.id, playerName: player.name, text });
 
-      // "So close!" hint — within edit distance 2 of a long-enough answer
-      if (answer.length >= 4 && this.levenshtein(guess, answer) <= 2) {
-        this.send(conn, { type: "so-close" });
-      }
+      if (verdict === "close") this.send(conn, { type: "so-close" });
     }
   }
 
@@ -737,22 +734,6 @@ export default class RoomServer implements Server {
     const shuffled = [...new Set(pool)];
     this.shuffleArray(shuffled);
     return shuffled.slice(0, count);
-  }
-
-  private levenshtein(a: string, b: string): number {
-    const m = a.length, n = b.length;
-    const dp: number[][] = Array.from({ length: m + 1 }, (_, i) =>
-      Array.from({ length: n + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0))
-    );
-    for (let i = 1; i <= m; i++) {
-      for (let j = 1; j <= n; j++) {
-        dp[i][j] =
-          a[i - 1] === b[j - 1]
-            ? dp[i - 1][j - 1]
-            : 1 + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
-      }
-    }
-    return dp[m][n];
   }
 
   private shuffleArray<T>(arr: T[]) {
