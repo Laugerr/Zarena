@@ -421,9 +421,10 @@ export default class RoomServer implements Server {
     if (!text) return;
     if (!this.chatLimiter.allow(conn.id)) return;
 
-    // During drawing, correct guessers' chat is private (drawer + other correct guessers only)
-    if (this.phase === "drawing" && this.correctGuessers.has(conn.id)) {
-      const drawerId = this.getCurrentDrawerId();
+    // During drawing, the drawer and correct guessers talk in a private channel
+    // (only people who already know the word can read it)
+    const drawerId = this.getCurrentDrawerId();
+    if (this.phase === "drawing" && (conn.id === drawerId || this.correctGuessers.has(conn.id))) {
       const data = JSON.stringify({ type: "correct-guesser-chat", playerName: player.name, text } satisfies ServerMessage);
       for (const c of this.room.getConnections()) {
         if (c.id === drawerId || this.correctGuessers.has(c.id)) this.safeSend(c, data);

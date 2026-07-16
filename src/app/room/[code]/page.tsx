@@ -487,6 +487,19 @@ function RoomSession({ code, name }: { code: string; name: string }) {
   const isHost = myId === hostId;
   const phase = game?.phase ?? "lobby";
   const isDrawer = game?.currentDrawer === myId;
+  const iGuessedIt = players.some((p) => p.id === myId && p.hasGuessedCorrectly);
+  // While drawing, guessers send guesses; the drawer and correct guessers chat privately.
+  // Outside the drawing phase everyone chats normally.
+  const isGuessing = phase === "drawing" && !isDrawer && !iGuessedIt;
+  const chatLabel = isGuessing ? "Guess here ↓" : phase === "drawing" ? "🔒 Private chat" : "Chat";
+  const chatPlaceholder = isGuessing
+    ? "Type your guess..."
+    : phase === "drawing"
+      ? "Only players who got it can read this"
+      : "Say something...";
+  function sendChat(text: string) {
+    send({ type: isGuessing ? "guess" : "chat", text });
+  }
 
   // --- KICKED / ROOM FULL ---
   if (rejected) {
@@ -970,19 +983,18 @@ function RoomSession({ code, name }: { code: string; name: string }) {
         <div className="hidden w-60 shrink-0 glass rounded-3xl lg:flex lg:flex-col overflow-hidden">
           <div className="shrink-0 px-4 pt-3 pb-1 flex items-center gap-2">
             <span className="text-[10px] font-bold uppercase tracking-widest text-foreground/30">
-              {isDrawer ? "Chat" : "Guess here ↓"}
+              {chatLabel}
             </span>
-            {!isDrawer && phase === "drawing" && (
+            {isGuessing && (
               <span className="ml-auto h-2 w-2 rounded-full bg-success animate-pulse" />
             )}
           </div>
           <div className="flex-1 min-h-0 overflow-hidden">
             <ChatBox
               entries={chatEntries}
-              onGuess={(text) => send({ type: "guess", text })}
-              disabled={isDrawer || phase !== "drawing"}
-              isDrawer={isDrawer}
-              placeholder="Type your guess..."
+              onGuess={sendChat}
+              disabled={false}
+              placeholder={chatPlaceholder}
             />
           </div>
         </div>
@@ -992,19 +1004,18 @@ function RoomSession({ code, name }: { code: string; name: string }) {
       <div className="h-40 sm:h-48 shrink-0 lg:hidden glass rounded-3xl overflow-hidden flex flex-col">
         <div className="shrink-0 px-4 pt-2 pb-0.5 flex items-center gap-2">
           <span className="text-[10px] font-bold uppercase tracking-widest text-foreground/30">
-            {isDrawer ? "Chat" : "Guess here ↓"}
+            {chatLabel}
           </span>
-          {!isDrawer && phase === "drawing" && (
+          {isGuessing && (
             <span className="ml-auto h-2 w-2 rounded-full bg-success animate-pulse" />
           )}
         </div>
         <div className="flex-1 min-h-0 overflow-hidden">
           <ChatBox
             entries={chatEntries}
-            onGuess={(text) => send({ type: "guess", text })}
-            disabled={isDrawer || phase !== "drawing"}
-            isDrawer={isDrawer}
-            placeholder="Type your guess..."
+            onGuess={sendChat}
+            disabled={false}
+            placeholder={chatPlaceholder}
           />
         </div>
       </div>

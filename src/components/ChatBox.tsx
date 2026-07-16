@@ -13,7 +13,6 @@ type ChatBoxProps = {
   entries: ChatEntry[];
   onGuess: (text: string) => void;
   disabled: boolean;
-  isDrawer?: boolean;
   placeholder?: string;
 };
 
@@ -21,7 +20,6 @@ export default function ChatBox({
   entries,
   onGuess,
   disabled,
-  isDrawer = false,
   placeholder = "Type your guess...",
 }: ChatBoxProps) {
   const [input, setInput] = useState("");
@@ -96,31 +94,24 @@ export default function ChatBox({
         onSubmit={handleSubmit}
         className="shrink-0 border-t border-surface-lighter/30 p-2 sm:p-3"
       >
-        {isDrawer ? (
-          <div className="flex items-center justify-center gap-2 rounded-xl border border-surface-lighter/40 bg-surface-light/50 px-3 py-3 text-xs text-foreground/30">
-            <span className="text-base">🎨</span>
-            <span className="font-medium">You&apos;re drawing — no guessing!</span>
-          </div>
-        ) : (
-          <div className="grid grid-cols-[minmax(0,1fr)_2.75rem] gap-2">
-            <input
-              type="text"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              disabled={disabled}
-              placeholder={disabled ? "Waiting..." : placeholder}
-              className="min-w-0 rounded-xl border border-surface-lighter bg-surface-light px-3 py-2.5 text-sm text-foreground placeholder:text-foreground/25 transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent/30 disabled:opacity-30 sm:px-4"
-            />
-            <button
-              type="submit"
-              disabled={disabled || !input.trim()}
-              aria-label="Send guess"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent text-sm font-black text-white transition-all hover:bg-accent-light active:scale-90 disabled:opacity-20 disabled:hover:bg-accent"
-            >
-              ›
-            </button>
-          </div>
-        )}
+        <div className="grid grid-cols-[minmax(0,1fr)_2.75rem] gap-2">
+          <input
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            disabled={disabled}
+            placeholder={disabled ? "Waiting..." : placeholder}
+            className="min-w-0 rounded-xl border border-surface-lighter bg-surface-light px-3 py-2.5 text-sm text-foreground placeholder:text-foreground/25 transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent/30 disabled:opacity-30 sm:px-4"
+          />
+          <button
+            type="submit"
+            disabled={disabled || !input.trim()}
+            aria-label="Send"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent text-sm font-black text-white transition-all hover:bg-accent-light active:scale-90 disabled:opacity-20 disabled:hover:bg-accent"
+          >
+            ›
+          </button>
+        </div>
       </form>
     </div>
   );
