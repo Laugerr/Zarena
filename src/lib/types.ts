@@ -122,7 +122,7 @@ export type ServerMessage =
   | { type: "draw-stroke"; stroke: Stroke }
   | { type: "clear-canvas" }
   | { type: "correct-guess"; playerId: string; playerName: string }
-  | { type: "chat-message"; playerId: string; playerName: string; text: string }
+  | { type: "chat-message"; playerId: string; playerName: string; text: string; hidden?: boolean }
   | { type: "hint-update"; hint: string }
   | { type: "round-end"; word: string; scores: Record<string, number> }
   | { type: "game-end"; scores: Record<string, number> }

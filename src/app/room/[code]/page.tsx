@@ -379,7 +379,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
 
         case "chat-message":
           addChatEntry({
-            type: "guess",
+            type: msg.hidden ? "hidden" : "guess",
             playerName: msg.playerName,
             text: msg.text,
           });

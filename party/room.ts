@@ -405,10 +405,12 @@ export default class RoomServer implements Server {
 
       this.broadcast({ type: "correct-guess", playerId: conn.id, playerName: player.name });
       this.checkAllGuessed();
+    } else if (verdict === "close") {
+      // Near misses would leak the answer: only the guesser sees their own message
+      this.send(conn, { type: "chat-message", playerId: conn.id, playerName: player.name, text, hidden: true });
+      this.send(conn, { type: "so-close" });
     } else {
       this.broadcast({ type: "chat-message", playerId: conn.id, playerName: player.name, text });
-
-      if (verdict === "close") this.send(conn, { type: "so-close" });
     }
   }
 

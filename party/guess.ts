@@ -32,6 +32,8 @@ export function judgeGuess(rawGuess: string, rawAnswer: string): GuessVerdict {
   const answer = normalizeGuess(rawAnswer);
   if (!guess || !answer) return "wrong";
   if (guess === answer) return "correct";
+  // A message that contains the answer ("is it a cat?") would give it away
+  if (guess.includes(answer)) return "close";
   // "So close!" — within edit distance 2 of a long-enough answer
   if (answer.length >= 4 && levenshtein(guess, answer) <= 2) return "close";
   return "wrong";

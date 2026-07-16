@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 type ChatEntry = {
   id: string;
-  type: "guess" | "correct" | "system" | "whisper";
+  type: "guess" | "hidden" | "correct" | "system" | "whisper";
   playerName?: string;
   text: string;
 };
@@ -60,6 +60,13 @@ export default function ChatBox({
                 <p className="text-sm leading-snug">
                   <span className="font-bold text-accent-light">{entry.playerName}</span>{" "}
                   <span className="text-foreground/50">{entry.text}</span>
+                </p>
+              )}
+              {entry.type === "hidden" && (
+                <p className="text-sm leading-snug">
+                  <span className="font-bold text-warning">{entry.playerName}</span>{" "}
+                  <span className="text-foreground/50">{entry.text}</span>{" "}
+                  <span className="text-[10px] italic text-warning/60">🙈 so close, only you see this</span>
                 </p>
               )}
               {entry.type === "correct" && (
