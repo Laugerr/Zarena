@@ -170,6 +170,7 @@ export default class RoomServer implements Server {
       existing.connected = true;
       existing.name = name;
       if (!this.hostId) this.hostId = conn.id;
+      this.addToTurnOrder(conn.id);
       this.broadcast({ type: "player-joined", player: existing, hostId: this.hostId, rejoined: true });
       if (!wasConnected) console.log(`[${this.room.id}] Reconnected: ${name}`);
       return;
@@ -184,8 +185,15 @@ export default class RoomServer implements Server {
     this.players.set(conn.id, player);
     if (!this.hostId) this.hostId = conn.id;
 
+    this.addToTurnOrder(conn.id);
+
     console.log(`[${this.room.id}] Joined: ${name} (${conn.id})`);
     this.broadcast({ type: "player-joined", player, hostId: this.hostId });
+  }
+
+  /** Joining a Draw & Guess game in progress: take a turn later in this round */
+  private addToTurnOrder(id: string) {
+    if (this.turnOrder.length > 0 && !this.turnOrder.includes(id)) this.turnOrder.push(id);
   }
 
   private handleKick(conn: Connection, targetId: unknown) {
