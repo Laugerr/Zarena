@@ -104,11 +104,16 @@ export type ClientMessage =
   | { type: "geo-guess"; position: LatLng }
   | { type: "end-game" }
   | { type: "kick"; playerId: string }
-  | { type: "undo-stroke" };
+  | { type: "undo-stroke" }
+  | { type: "select-game"; view: LobbyView };
+
+/** Which lobby screen the room is on: the game hub or one game's lobby (chosen by the host) */
+export type LobbyView = "hub" | "draw" | "geo";
 
 /** Messages sent from PartyKit server to clients */
 export type ServerMessage =
-  | { type: "sync"; players: Player[]; settings: RoomSettings; hostId: string; game: GameState | null }
+  | { type: "sync"; players: Player[]; settings: RoomSettings; hostId: string; game: GameState | null; lobbyView: LobbyView }
+  | { type: "lobby-view"; view: LobbyView }
   | { type: "player-joined"; player: Player; hostId: string; rejoined?: boolean }
   | { type: "player-left"; id: string; hostId: string }
   | { type: "player-status"; id: string; connected: boolean }

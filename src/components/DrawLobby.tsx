@@ -83,12 +83,15 @@ export default function DrawLobby({
           >
             ← Home
           </Link>
-          <button
-            onClick={onBack}
-            className="rounded-xl bg-surface-lighter px-3 py-1.5 text-xs font-bold transition-all hover:bg-accent hover:text-white active:scale-90"
-          >
-            ← Back
-          </button>
+          {/* Only the host moves the room between lobbies */}
+          {isHost && (
+            <button
+              onClick={onBack}
+              className="rounded-xl bg-surface-lighter px-3 py-1.5 text-xs font-bold transition-all hover:bg-accent hover:text-white active:scale-90"
+            >
+              ← Back
+            </button>
+          )}
           <h1 className="bg-gradient-to-r from-pink-400 to-amber-400 bg-clip-text text-3xl font-black text-transparent">
             🎨 Draw & Guess
           </h1>

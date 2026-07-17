@@ -9,6 +9,7 @@ import type {
   GeoLocation,
   GeoGuessResult,
   LatLng,
+  LobbyView,
 } from "../src/lib/types";
 import { DEFAULT_SETTINGS } from "../src/lib/types";
 import { WORDS_EN, WORD_CATEGORIES } from "../src/lib/words";
@@ -41,6 +42,9 @@ export default class RoomServer implements Server {
   readonly graceTimers = new Map<string, ReturnType<typeof setTimeout>>();
   readonly chatLimiter = new RateLimiter(6, 3000);
   readonly actionLimiter = new RateLimiter(120, 1000);
+
+  /** Lobby screen everyone sees; the host moves the whole room between hub and game lobbies */
+  lobbyView: LobbyView = "hub";
 
   // Game state
   phase: GamePhase = "lobby";
@@ -79,6 +83,7 @@ export default class RoomServer implements Server {
       settings: this.settings,
       hostId: this.hostId ?? "",
       game: this.phase !== "lobby" ? this.getGameStateFor(conn.id) : null,
+      lobbyView: this.lobbyView,
     });
   }
 
@@ -97,6 +102,9 @@ export default class RoomServer implements Server {
     switch (data.type) {
       case "update-settings":
         this.handleUpdateSettings(sender, data.settings);
+        break;
+      case "select-game":
+        this.handleSelectGame(sender, data.view);
         break;
       case "start-game":
         this.handleStartGame(sender);
@@ -227,6 +235,7 @@ export default class RoomServer implements Server {
 
     if (this.players.size === 0) {
       this.hostId = null;
+      this.lobbyView = "hub";
       this.resetRoom();
       return;
     }
@@ -303,6 +312,19 @@ export default class RoomServer implements Server {
     if (this.phase === "lobby") return;
     this.resetRoom();
     this.broadcastPhaseChange();
+  }
+
+  private handleSelectGame(conn: Connection, view: unknown) {
+    if (conn.id !== this.hostId) return;
+    if (this.phase !== "lobby") return;
+    if (view !== "hub" && view !== "draw" && view !== "geo") return;
+
+    this.lobbyView = view;
+    if (view !== "hub" && this.settings.gameMode !== view) {
+      this.settings = { ...this.settings, gameMode: view };
+      this.broadcast({ type: "settings-updated", settings: this.settings });
+    }
+    this.broadcast({ type: "lobby-view", view });
   }
 
   private startGame() {

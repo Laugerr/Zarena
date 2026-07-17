@@ -12,6 +12,7 @@ import type {
   GameState,
   GeoGuessResult,
   GeoLocation,
+  LobbyView,
   Player,
   RoomSettings,
   ServerMessage,
@@ -180,7 +181,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
   const [rejected, setRejected] = useState<"kicked" | "full" | null>(null);
   const socketRef = useRef<{ send: (data: string) => void } | null>(null);
 
-  const [lobbyView, setLobbyView] = useState<"hub" | "draw" | "geo">("hub");
+  const [lobbyView, setLobbyView] = useState<LobbyView>("hub");
   const [players, setPlayers] = useState<Player[]>([]);
   const [settings, setSettings] = useState<RoomSettings>(DEFAULT_SETTINGS);
   const [hostId, setHostId] = useState("");
@@ -238,6 +239,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
           setPlayers(msg.players);
           setSettings(msg.settings);
           setHostId(msg.hostId);
+          setLobbyView(msg.lobbyView);
           if (msg.game) {
             setGame(msg.game);
             setStrokes(msg.game.strokes);
@@ -255,6 +257,10 @@ function RoomSession({ code, name }: { code: string; name: string }) {
             type: "system",
             text: msg.rejoined ? `${msg.player.name} is back` : `${msg.player.name} joined the room`,
           });
+          break;
+
+        case "lobby-view":
+          setLobbyView(msg.view);
           break;
 
         case "player-status":
@@ -326,7 +332,6 @@ function RoomSession({ code, name }: { code: string; name: string }) {
             setNewlyRevealedHint(new Set());
           }
           if (msg.game.phase === "lobby") {
-            setLobbyView("hub");
             addChatEntry({ type: "system", text: "🏠 Back to lobby" });
           }
           // Reset geo guess state for new round
@@ -484,6 +489,12 @@ function RoomSession({ code, name }: { code: string; name: string }) {
     socket.send(JSON.stringify(msg));
   }
 
+  /** Host only: move the whole room to the hub or a game lobby */
+  function selectLobby(view: LobbyView) {
+    setLobbyView(view);
+    send({ type: "select-game", view });
+  }
+
   const isHost = myId === hostId;
   const phase = game?.phase ?? "lobby";
   const isDrawer = game?.currentDrawer === myId;
@@ -566,7 +577,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
             send({ type: "update-settings", settings: { ...settings, gameMode: "draw" } });
             send({ type: "start-game" });
           }}
-          onBack={() => setLobbyView("hub")}
+          onBack={() => selectLobby("hub")}
           onKick={(id) => send({ type: "kick", playerId: id })}
         />
       );
@@ -588,7 +599,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
             send({ type: "update-settings", settings: { ...settings, gameMode: "geo" } });
             send({ type: "start-game" });
           }}
-          onBack={() => setLobbyView("hub")}
+          onBack={() => selectLobby("hub")}
           onKick={(id) => send({ type: "kick", playerId: id })}
         />
       );
@@ -604,10 +615,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
         myId={myId}
         chatEntries={chatEntries}
         onChat={(text) => send({ type: "chat", text })}
-        onSelectGame={(mode) => {
-          send({ type: "update-settings", settings: { ...settings, gameMode: mode } });
-          setLobbyView(mode);
-        }}
+        onSelectGame={selectLobby}
       />
     );
   }

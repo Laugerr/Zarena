@@ -54,12 +54,15 @@ export default function GeoLobby({
       {/* Header */}
       <div className="animate-slide-up text-center">
         <div className="flex items-center justify-center gap-3 mb-2">
-          <button
-            onClick={onBack}
-            className="rounded-xl bg-surface-lighter px-3 py-1.5 text-xs font-bold transition-all hover:bg-accent hover:text-white active:scale-90"
-          >
-            ← Back
-          </button>
+          {/* Only the host moves the room between lobbies */}
+          {isHost && (
+            <button
+              onClick={onBack}
+              className="rounded-xl bg-surface-lighter px-3 py-1.5 text-xs font-bold transition-all hover:bg-accent hover:text-white active:scale-90"
+            >
+              ← Back
+            </button>
+          )}
           <h1 className="bg-gradient-to-r from-cyan to-accent bg-clip-text text-3xl font-black text-transparent">
             🌍 GeoGuess
           </h1>
