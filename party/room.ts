@@ -65,6 +65,7 @@ export default class RoomServer implements Server {
   currentGeoLocation: GeoLocation | null = null;
   geoGuesses = new Map<string, LatLng>();
   geoHint: string | null = null;
+  geoRoundResults: { results: GeoGuessResult[]; location: GeoLocation } | null = null;
 
   constructor(room: Party) {
     this.room = room;
@@ -362,6 +363,7 @@ export default class RoomServer implements Server {
     this.currentGeoLocation = null;
     this.geoGuesses.clear();
     this.geoHint = null;
+    this.geoRoundResults = null;
     for (const player of this.players.values()) {
       player.score = 0;
       player.hasGuessedCorrectly = false;
@@ -609,6 +611,7 @@ export default class RoomServer implements Server {
     results.sort((a, b) => b.points - a.points);
 
     this.phase = "geoResults";
+    this.geoRoundResults = { results, location };
     this.broadcast({ type: "geo-round-results", results, location, scores: this.scoreMap() });
 
     this.startTimer(GEO_RESULTS_TIME, () => {
@@ -666,6 +669,8 @@ export default class RoomServer implements Server {
       geoGuesses: [],
       geoLocationName: null, // only revealed in results
       geoHint: this.geoHint,
+      revealedWord: this.phase === "roundEnd" ? this.currentWord : null,
+      geoRoundResults: this.phase === "geoResults" ? this.geoRoundResults : null,
     };
   }
 
@@ -679,6 +684,8 @@ export default class RoomServer implements Server {
   private startTimer(seconds: number, onEnd: () => void) {
     this.stopTimer();
     this.timeLeft = seconds;
+    // Send the starting value right away so countdowns never show the previous phase's time
+    this.broadcast({ type: "timer-tick", timeLeft: this.timeLeft });
     this.timerInterval = setInterval(() => {
       this.timeLeft--;
       this.broadcast({ type: "timer-tick", timeLeft: this.timeLeft });

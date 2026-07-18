@@ -243,6 +243,12 @@ function RoomSession({ code, name }: { code: string; name: string }) {
           if (msg.game) {
             setGame(msg.game);
             setStrokes(msg.game.strokes);
+            // Arriving during a results screen: show it instead of the round underneath
+            if (msg.game.revealedWord) setRevealedWord(msg.game.revealedWord);
+            if (msg.game.geoRoundResults) {
+              setGeoResults(msg.game.geoRoundResults.results);
+              setGeoResultLocation(msg.game.geoRoundResults.location);
+            }
           }
           break;
 
@@ -746,6 +752,8 @@ function RoomSession({ code, name }: { code: string; name: string }) {
         location={geoResultLocation}
         scores={Object.fromEntries(players.map((p) => [p.id, p.score]))}
         myId={myId}
+        countdown={game.timeLeft}
+        isLastRound={game.round >= game.totalRounds}
       />
     );
   }

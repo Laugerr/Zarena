@@ -83,6 +83,9 @@ export type GameState = {
   geoGuesses: GeoGuessResult[];
   geoLocationName: string | null;
   geoHint: string | null;
+  /** Results screens, so players who arrive mid-results see them too */
+  revealedWord: string | null;
+  geoRoundResults: { results: GeoGuessResult[]; location: GeoLocation } | null;
   // Shared
   timeLeft: number;
   round: number;

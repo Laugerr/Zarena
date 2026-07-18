@@ -26,9 +26,12 @@ type GeoResultsProps = {
   location: GeoLocation;
   scores: Record<string, number>;
   myId: string;
+  /** Seconds until the next round (live, from the server timer) */
+  countdown: number;
+  isLastRound: boolean;
 };
 
-export default function GeoResults({ results, location, scores, myId }: GeoResultsProps) {
+export default function GeoResults({ results, location, scores, myId, countdown, isLastRound }: GeoResultsProps) {
   return (
     <div className="flex flex-1 min-h-0 flex-col gap-2 sm:gap-3 p-2 sm:p-3 bg-gradient-game overflow-hidden">
       {/* Location name reveal + home button */}
@@ -135,7 +138,10 @@ export default function GeoResults({ results, location, scores, myId }: GeoResul
 
           <div className="mt-4 flex items-center justify-center gap-2 text-foreground/30">
             <div className="h-1.5 w-1.5 rounded-full bg-accent animate-pulse" />
-            <span className="text-xs">Next round loading...</span>
+            <span className="text-xs">
+              {isLastRound ? "Final results in" : "Next round in"}{" "}
+              <span className="font-mono font-black text-accent-light">{Math.max(0, countdown)}s</span>
+            </span>
           </div>
         </div>
       </div>
