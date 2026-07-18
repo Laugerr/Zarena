@@ -58,8 +58,10 @@ export default function RoomPage() {
     () => sessionStorage.getItem(nameKey),
     () => null
   );
+  const isBrowser = useSyncExternalStore(noopSubscribe, () => true, () => false);
   const [chosenName, setChosenName] = useState<string | null>(null);
-  const name = chosenName ?? fromUrl ?? storedName;
+  // Never pick a name on the server: the room session needs sessionStorage, which only exists in the browser
+  const name = isBrowser ? (chosenName ?? fromUrl ?? storedName) : null;
 
   // A name passed in the URL is saved for this room, then removed from the address bar
   useEffect(() => {
