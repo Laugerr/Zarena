@@ -213,11 +213,9 @@ function RoomSession({ code, name }: { code: string; name: string }) {
 
   const addChatEntry = useCallback(
     (entry: Omit<ChatEntry, "id">) => {
-      chatIdCounter.current++;
-      setChatEntries((prev) => [
-        ...prev,
-        { ...entry, id: String(chatIdCounter.current) },
-      ]);
+      // Take the id now: reading the counter inside the updater gave two quick messages the same key
+      const id = String(++chatIdCounter.current);
+      setChatEntries((prev) => [...prev, { ...entry, id }]);
     },
     []
   );
