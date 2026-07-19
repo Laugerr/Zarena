@@ -147,28 +147,28 @@
 
 ---
 
-## 🎯 v1.4 — Gameplay Fixes 🚧
+## 🎯 v1.4 — Gameplay Fixes ✅
 
 > Making every round fair, readable and bug-free.
 
 ### 🎨 Draw & Guess
 
-- [ ] 💡 Hints add letters each time instead of reshuffling
-- [ ] 🔤 Forgiving guesses — ignore punctuation, spaces and accents ("spiderman" = "Spider-Man")
-- [ ] 🙈 Near-miss guesses containing the answer are hidden from other players
-- [ ] 🔒 Correct guessers can chat with each other again, and the drawer gets a chat box
-- [ ] 🆕 Mid-game joiners are added to the turn order
-- [ ] ⏳ Live countdown on the round-end and Geo results screens, and correct screens for late joiners
+- [x] 💡 **Hints add letters** — each hint keeps the letters already shown and reveals a new one; the last letter is never given away
+- [x] 🔤 **Forgiving guesses** — case, accents, spaces and punctuation are ignored ("spiderman" = "Spider-Man")
+- [x] 🙈 **Near misses stay private** — typos and messages containing the answer are only shown to the guesser
+- [x] 🔒 **Private chat** — correct guessers and the drawer can talk again, and the drawer finally has a chat box
+- [x] 🆕 Mid-game joiners are added to the turn order and get to draw
+- [x] ⏳ Live countdown on the round-end and Geo results screens, and late joiners land on the right results screen
 
 ### 🏠 Lobby
 
-- [ ] 👀 Guests see the same game lobby and settings as the host
+- [x] 👀 **Shared lobby** — guests follow the host into the same game lobby and see the same settings
 
 ### 🧹 Cleanup
 
-- [ ] ✅ Fix the remaining lint errors
-- [ ] 📚 Remove duplicate words from the word list
-- [ ] 🗑️ Stop tracking `.partykit/` state and the old favicon in git
+- [x] ✅ Fixed the remaining lint errors
+- [x] 📚 Removed duplicate words from the word list
+- [x] 🗑️ Stopped tracking `.partykit/` state and the old favicon in git
 
 ---
 
