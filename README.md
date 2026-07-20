@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/PartyKit-Realtime_WebSockets-ff6b6b?style=for-the-badge" alt="PartyKit" />
+  <img src="https://img.shields.io/badge/Cloudflare-PartyServer_WebSockets-f38020?style=for-the-badge&logo=cloudflare&logoColor=white" alt="Cloudflare PartyServer" />
   <img src="https://img.shields.io/badge/Leaflet-Maps-199900?style=for-the-badge&logo=leaflet&logoColor=white" alt="Leaflet" />
   <img src="https://img.shields.io/badge/Web_Audio_API-Sounds-f59e0b?style=for-the-badge" alt="Web Audio API" />
   <img src="https://img.shields.io/badge/Google-Street_View-4285F4?style=for-the-badge&logo=google&logoColor=white" alt="Google Street View" />
@@ -87,11 +87,11 @@
 | ⚛️ UI | [React 19](https://react.dev/) |
 | 📝 Language | TypeScript 5 |
 | 🎨 Styling | [Tailwind CSS v4](https://tailwindcss.com/) |
-| 🎈 Realtime | [PartyKit](https://www.partykit.io/) WebSocket rooms |
+| 🎈 Realtime | [PartyServer](https://github.com/cloudflare/partykit/tree/main/packages/partyserver) WebSocket rooms on Cloudflare Durable Objects |
 | 🗺️ Maps | [Leaflet](https://leafletjs.com/) + CartoDB dark tiles |
 | 📷 Street View | Google Maps Embed API (free tier, iframe) |
 | 🔊 Audio | Web Audio API (programmatic tones) |
-| ▲ Hosting | [Vercel](https://vercel.com/) (frontend) + PartyKit (server) |
+| ▲ Hosting | [Vercel](https://vercel.com/) (frontend) + [Cloudflare Workers](https://workers.cloudflare.com/) (game server) |
 
 ---
 
@@ -125,7 +125,7 @@ Open two terminals:
 # Terminal 1 — Next.js app
 npm run dev:next
 
-# Terminal 2 — PartyKit server
+# Terminal 2 — game server (Cloudflare Workers, via wrangler)
 npm run dev:party
 ```
 
@@ -139,19 +139,20 @@ npm run dev
 
 Open:
 - 🌐 **Next.js app:** `http://localhost:3000`
-- 🎈 **PartyKit server:** `http://localhost:1999`
+- 🎈 **Game server:** `http://localhost:1999`
 
 ---
 
 ## 📜 Scripts
 
 ```bash
-npm run dev         # 🎮 Run Next.js + PartyKit together
+npm run dev         # 🎮 Run Next.js + game server together
 npm run dev:next    # 🌐 Next.js only
-npm run dev:party   # 🎈 PartyKit only
+npm run dev:party   # 🎈 Game server only (wrangler dev)
 npm run build       # 🏗️ Production build
 npm run start       # 🚀 Start production server
 npm run lint        # 🔍 ESLint
+npm run deploy:party # ☁️ Deploy the game server to Cloudflare
 ```
 
 ---
@@ -161,7 +162,10 @@ npm run lint        # 🔍 ESLint
 ```text
 zarena/
 ├── party/
-│   └── room.ts              # 🎈 PartyKit server — all game logic lives here
+│   ├── room.ts              # 🎈 Room server (PartyServer) — all game logic lives here
+│   ├── server.ts            # ☁️ Cloudflare Worker entry — routes sockets to rooms
+│   ├── guess.ts             # 🔤 Forgiving guess matching
+│   └── validate.ts          # 🛡️ Server-side validation & rate limits
 ├── src/
 │   ├── app/
 │   │   ├── page.tsx         # 🏠 Homepage — create/join room flow
@@ -188,7 +192,7 @@ zarena/
 │       ├── sounds.ts        # 🔊 Web Audio API sound effects
 │       ├── types.ts         # 📐 Shared TypeScript types
 │       └── words.ts         # 📚 500+ drawable words in 10 categories
-├── partykit.json            # 🎈 PartyKit config
+├── wrangler.jsonc           # ☁️ Cloudflare Workers config
 ├── .env.example             # 🔐 Environment variable template
 ├── RELEASE.md               # 🗺️ Release notes and roadmap
 └── README.md
@@ -200,7 +204,7 @@ zarena/
 
 | Variable | Description | Required |
 |---|---|---|
-| `NEXT_PUBLIC_PARTYKIT_HOST` | 🎈 PartyKit server host | `localhost:1999` locally |
+| `NEXT_PUBLIC_PARTYKIT_HOST` | 🎈 Game server host | `localhost:1999` locally |
 | `NEXT_PUBLIC_GOOGLE_MAPS_KEY` | 🗺️ Google Maps API key for Street View | Yes for GeoGuess |
 
 ---
@@ -221,23 +225,25 @@ zarena/
 
 Zarena has two separate deploy targets:
 
-### 1. 🎈 Deploy the PartyKit server
+### 1. ☁️ Deploy the game server to Cloudflare Workers
 
 ```bash
-npx partykit login
-npx partykit deploy
+npx wrangler login
+npm run deploy:party
 ```
+
+Wrangler prints the server URL, e.g. `https://zarena.<your-subdomain>.workers.dev`. The free Workers plan is enough.
 
 ### 2. ▲ Deploy the Next.js app to Vercel
 
 Set these environment variables in your Vercel project:
 
 ```env
-NEXT_PUBLIC_PARTYKIT_HOST=your-partykit-project.username.partykit.dev
+NEXT_PUBLIC_PARTYKIT_HOST=zarena.<your-subdomain>.workers.dev
 NEXT_PUBLIC_GOOGLE_MAPS_KEY=your_google_maps_api_key
 ```
 
-> ⚠️ Always deploy PartyKit **before** Vercel so the server is live when the frontend connects.
+> ⚠️ Always deploy the game server **before** Vercel so it is live when the frontend connects.
 
 ---
 
