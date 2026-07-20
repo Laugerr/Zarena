@@ -172,6 +172,17 @@
 
 ---
 
+## ☁️ v1.4.1 — New Game Server ✅
+
+> The realtime server moved from hosted PartyKit to Cloudflare Workers — same game, new home.
+
+- [x] ☁️ **Cloudflare Workers + Durable Objects** — every room runs in its own Durable Object via PartyServer
+- [x] 🔌 Same `/parties/main/<room>` URLs, so the client and `partysocket` work unchanged
+- [x] 🛠️ `npm run dev:party` now runs `wrangler dev` on port 1999, and `npm run deploy:party` deploys the server
+- [x] 🧹 PartyKit config and package removed
+
+---
+
 ## ✨ v1.5 — Feel & Fun 🚧
 
 > Making every round feel alive.
