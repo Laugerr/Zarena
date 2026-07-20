@@ -1,4 +1,4 @@
-import type { Party, Server, Connection } from "partykit/server";
+import { Server, type Connection, type WSMessage } from "partyserver";
 import type {
   ServerMessage,
   Player,
@@ -31,8 +31,8 @@ const PICK_TIME = 15;
 const ROUND_END_TIME = 5;
 const GEO_RESULTS_TIME = 8;
 
-export default class RoomServer implements Server {
-  readonly room: Party;
+/** One Durable Object per room: all game state lives in memory while players are connected */
+export class RoomServer extends Server {
   readonly players = new Map<string, Player>();
   hostId: string | null = null;
   settings: RoomSettings = { ...DEFAULT_SETTINGS };
@@ -67,10 +67,6 @@ export default class RoomServer implements Server {
   geoHint: string | null = null;
   geoRoundResults: { results: GeoGuessResult[]; location: GeoLocation } | null = null;
 
-  constructor(room: Party) {
-    this.room = room;
-  }
-
   // ─── Connection lifecycle ────────────────────────────────────────────────
 
   onConnect(conn: Connection) {
@@ -88,7 +84,8 @@ export default class RoomServer implements Server {
     });
   }
 
-  onMessage(message: string, sender: Connection) {
+  onMessage(sender: Connection, message: WSMessage) {
+    if (typeof message !== "string") return;
     if (!this.actionLimiter.allow(sender.id)) return;
     const data = parseMessage(message);
     if (!data) return;
@@ -148,8 +145,8 @@ export default class RoomServer implements Server {
     if (!player || !player.connected) return;
 
     player.connected = false;
-    console.log(`[${this.room.id}] Disconnected: ${player.name}`);
-    this.broadcast({ type: "player-status", id: conn.id, connected: false });
+    console.log(`[${this.name}] Disconnected: ${player.name}`);
+    this.sendAll({ type: "player-status", id: conn.id, connected: false });
 
     if (conn.id === this.hostId) this.transferHost();
     this.onPlayerInactive(conn.id);
@@ -180,8 +177,8 @@ export default class RoomServer implements Server {
       existing.name = name;
       if (!this.hostId) this.hostId = conn.id;
       this.addToTurnOrder(conn.id);
-      this.broadcast({ type: "player-joined", player: existing, hostId: this.hostId, rejoined: true });
-      if (!wasConnected) console.log(`[${this.room.id}] Reconnected: ${name}`);
+      this.sendAll({ type: "player-joined", player: existing, hostId: this.hostId, rejoined: true });
+      if (!wasConnected) console.log(`[${this.name}] Reconnected: ${name}`);
       return;
     }
 
@@ -196,8 +193,8 @@ export default class RoomServer implements Server {
 
     this.addToTurnOrder(conn.id);
 
-    console.log(`[${this.room.id}] Joined: ${name} (${conn.id})`);
-    this.broadcast({ type: "player-joined", player, hostId: this.hostId });
+    console.log(`[${this.name}] Joined: ${name} (${conn.id})`);
+    this.sendAll({ type: "player-joined", player, hostId: this.hostId });
   }
 
   /** Joining a Draw & Guess game in progress: take a turn later in this round */
@@ -211,7 +208,7 @@ export default class RoomServer implements Server {
     if (!this.players.has(targetId)) return;
 
     this.banned.add(targetId);
-    const target = this.room.getConnection(targetId);
+    const target = this.getConnection(targetId);
     if (target) this.reject(target, "kicked");
 
     const player = this.players.get(targetId);
@@ -230,9 +227,9 @@ export default class RoomServer implements Server {
     if (!player) return;
 
     this.players.delete(id);
-    console.log(`[${this.room.id}] Left: ${player.name}`);
+    console.log(`[${this.name}] Left: ${player.name}`);
     if (id === this.hostId) this.transferHost(false);
-    this.broadcast({ type: "player-left", id, hostId: this.hostId ?? "" });
+    this.sendAll({ type: "player-left", id, hostId: this.hostId ?? "" });
 
     if (this.players.size === 0) {
       this.hostId = null;
@@ -252,7 +249,7 @@ export default class RoomServer implements Server {
     const others = Array.from(this.players.values()).filter((p) => p.id !== this.hostId);
     const next = others.find((p) => p.connected) ?? others[0];
     this.hostId = next?.id ?? null;
-    if (announce && this.hostId) this.broadcast({ type: "host-changed", hostId: this.hostId });
+    if (announce && this.hostId) this.sendAll({ type: "host-changed", hostId: this.hostId });
   }
 
   /** Game consequences when a player stops playing (disconnect or kick) */
@@ -293,7 +290,7 @@ export default class RoomServer implements Server {
     if (this.phase !== "lobby") return;
 
     this.settings = sanitizeSettings(settings, this.settings);
-    this.broadcast({ type: "settings-updated", settings: this.settings });
+    this.sendAll({ type: "settings-updated", settings: this.settings });
   }
 
   private handleStartGame(conn: Connection) {
@@ -323,9 +320,9 @@ export default class RoomServer implements Server {
     this.lobbyView = view;
     if (view !== "hub" && this.settings.gameMode !== view) {
       this.settings = { ...this.settings, gameMode: view };
-      this.broadcast({ type: "settings-updated", settings: this.settings });
+      this.sendAll({ type: "settings-updated", settings: this.settings });
     }
-    this.broadcast({ type: "lobby-view", view });
+    this.sendAll({ type: "lobby-view", view });
   }
 
   private startGame() {
@@ -337,13 +334,13 @@ export default class RoomServer implements Server {
 
     if (this.settings.gameMode === "geo") {
       this.phase = "geoGuessing";
-      this.broadcast({ type: "game-started", game: this.getGameStateFor(null) });
+      this.sendAll({ type: "game-started", game: this.getGameStateFor(null) });
       this.startGeoRound();
     } else {
       this.turnOrder = this.connectedPlayers().map((p) => p.id);
       this.shuffleArray(this.turnOrder);
       this.phase = "picking";
-      this.broadcast({ type: "game-started", game: this.getGameStateFor(null) });
+      this.sendAll({ type: "game-started", game: this.getGameStateFor(null) });
       this.startPickingPhase();
     }
   }
@@ -435,14 +432,14 @@ export default class RoomServer implements Server {
       const drawer = drawerId ? this.players.get(drawerId) : undefined;
       if (drawer) drawer.score += 25;
 
-      this.broadcast({ type: "correct-guess", playerId: conn.id, playerName: player.name });
+      this.sendAll({ type: "correct-guess", playerId: conn.id, playerName: player.name });
       this.checkAllGuessed();
     } else if (verdict === "close") {
       // Near misses would leak the answer: only the guesser sees their own message
       this.send(conn, { type: "chat-message", playerId: conn.id, playerName: player.name, text, hidden: true });
       this.send(conn, { type: "so-close" });
     } else {
-      this.broadcast({ type: "chat-message", playerId: conn.id, playerName: player.name, text });
+      this.sendAll({ type: "chat-message", playerId: conn.id, playerName: player.name, text });
     }
   }
 
@@ -458,13 +455,13 @@ export default class RoomServer implements Server {
     const drawerId = this.getCurrentDrawerId();
     if (this.phase === "drawing" && (conn.id === drawerId || this.correctGuessers.has(conn.id))) {
       const data = JSON.stringify({ type: "correct-guesser-chat", playerName: player.name, text } satisfies ServerMessage);
-      for (const c of this.room.getConnections()) {
+      for (const c of this.getConnections()) {
         if (c.id === drawerId || this.correctGuessers.has(c.id)) this.safeSend(c, data);
       }
       return;
     }
 
-    this.broadcast({ type: "chat-message", playerId: conn.id, playerName: player.name, text });
+    this.sendAll({ type: "chat-message", playerId: conn.id, playerName: player.name, text });
   }
 
   /** End the turn once every connected guesser has the word */
@@ -492,7 +489,7 @@ export default class RoomServer implements Server {
     this.offeredWords = this.pickRandomWords(this.settings.wordCount);
     this.broadcastPhaseChange();
 
-    const drawerConn = this.room.getConnection(drawerId);
+    const drawerConn = this.getConnection(drawerId);
     if (drawerConn) this.send(drawerConn, { type: "pick-words", words: this.offeredWords });
 
     // Auto-pick the first word if the drawer doesn't choose in time
@@ -518,7 +515,7 @@ export default class RoomServer implements Server {
     this.clearGameTimers();
     this.phase = "roundEnd";
 
-    this.broadcast({ type: "round-end", word: this.currentWord ?? "???", scores: this.scoreMap() });
+    this.sendAll({ type: "round-end", word: this.currentWord ?? "???", scores: this.scoreMap() });
 
     // Ticking timer (not a silent timeout) so clients can show a live countdown
     this.startTimer(ROUND_END_TIME, () => this.advanceTurn());
@@ -550,7 +547,7 @@ export default class RoomServer implements Server {
   private endGame() {
     this.clearGameTimers();
     this.phase = "gameEnd";
-    this.broadcast({ type: "game-end", scores: this.scoreMap() });
+    this.sendAll({ type: "game-end", scores: this.scoreMap() });
   }
 
   // ─── GeoGuess ────────────────────────────────────────────────────────────
@@ -562,7 +559,7 @@ export default class RoomServer implements Server {
     if (!position) return;
 
     this.geoGuesses.set(conn.id, position);
-    this.broadcast({ type: "player-guessed", playerId: conn.id });
+    this.sendAll({ type: "player-guessed", playerId: conn.id });
     this.checkAllGeoGuessed();
   }
 
@@ -588,7 +585,7 @@ export default class RoomServer implements Server {
     const showHint = (hint: string) => {
       if (this.phase !== "geoGuessing" || this.currentGeoLocation !== location) return;
       this.geoHint = hint;
-      this.broadcast({ type: "geo-hint", hint });
+      this.sendAll({ type: "geo-hint", hint });
     };
     this.later(() => showHint(`Continent: ${location.continent}`), geoTime * 0.33 * 1000);
     if (country) this.later(() => showHint(`Country: ${country}`), geoTime * 0.66 * 1000);
@@ -612,7 +609,7 @@ export default class RoomServer implements Server {
 
     this.phase = "geoResults";
     this.geoRoundResults = { results, location };
-    this.broadcast({ type: "geo-round-results", results, location, scores: this.scoreMap() });
+    this.sendAll({ type: "geo-round-results", results, location, scores: this.scoreMap() });
 
     this.startTimer(GEO_RESULTS_TIME, () => {
       this.round++;
@@ -676,7 +673,7 @@ export default class RoomServer implements Server {
 
   private broadcastPhaseChange() {
     // Personalized state per player (only the drawer sees the word)
-    for (const conn of this.room.getConnections()) {
+    for (const conn of this.getConnections()) {
       this.send(conn, { type: "phase-change", game: this.getGameStateFor(conn.id) });
     }
   }
@@ -685,10 +682,10 @@ export default class RoomServer implements Server {
     this.stopTimer();
     this.timeLeft = seconds;
     // Send the starting value right away so countdowns never show the previous phase's time
-    this.broadcast({ type: "timer-tick", timeLeft: this.timeLeft });
+    this.sendAll({ type: "timer-tick", timeLeft: this.timeLeft });
     this.timerInterval = setInterval(() => {
       this.timeLeft--;
-      this.broadcast({ type: "timer-tick", timeLeft: this.timeLeft });
+      this.sendAll({ type: "timer-tick", timeLeft: this.timeLeft });
       if (this.timeLeft <= 0) {
         this.stopTimer();
         onEnd();
@@ -739,7 +736,7 @@ export default class RoomServer implements Server {
       this.later(() => {
         if (this.phase !== "drawing" || this.currentWord !== word) return;
         this.hintString = this.generateHint(word, letterIndices.slice(0, count));
-        this.broadcast({ type: "hint-update", hint: this.hintString });
+        this.sendAll({ type: "hint-update", hint: this.hintString });
       }, hintInterval * h * 1000);
     }
   }
@@ -796,14 +793,14 @@ export default class RoomServer implements Server {
     this.safeSend(conn, JSON.stringify(message));
   }
 
-  private broadcast(message: ServerMessage) {
+  private sendAll(message: ServerMessage) {
     const data = JSON.stringify(message);
-    for (const conn of this.room.getConnections()) this.safeSend(conn, data);
+    for (const conn of this.getConnections()) this.safeSend(conn, data);
   }
 
   private broadcastExcept(excludeId: string, message: ServerMessage) {
     const data = JSON.stringify(message);
-    for (const conn of this.room.getConnections()) {
+    for (const conn of this.getConnections()) {
       if (conn.id !== excludeId) this.safeSend(conn, data);
     }
   }

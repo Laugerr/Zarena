@@ -140,3 +140,6 @@ vite.config.ts.timestamp-*
 
 # PartyKit local dev state
 .partykit/
+
+# Wrangler (Cloudflare Workers) local state
+.wrangler/

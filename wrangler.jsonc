@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Zarena game server: PartyServer on Cloudflare Workers + Durable Objects
+  "name": "zarena",
+  "main": "party/server.ts",
+  "compatibility_date": "2026-06-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [{ "name": "Main", "class_name": "RoomServer" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomServer"] }],
+  // Same port the old `partykit dev` used, so the client default (localhost:1999) still works
+  "dev": { "port": 1999 }
+}

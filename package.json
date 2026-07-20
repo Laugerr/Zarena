@@ -3,22 +3,25 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --turbopack & npx partykit dev",
+    "dev": "next dev --turbopack & npx wrangler dev",
     "dev:next": "next dev --turbopack",
-    "dev:party": "npx partykit dev",
+    "dev:party": "wrangler dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "deploy:party": "wrangler deploy"
   },
   "dependencies": {
     "leaflet": "^1.9.4",
     "next": "16.2.4",
+    "partyserver": "^0.5.10",
     "partysocket": "^1.1.16",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "react-leaflet": "^5.0.0"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@tailwindcss/postcss": "^4",
     "@types/leaflet": "^1.9.21",
     "@types/node": "^20",
@@ -26,8 +29,8 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.2.4",
-    "partykit": "^0.0.115",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "^4.176.2"
   }
 }
