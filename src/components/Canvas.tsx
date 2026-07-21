@@ -12,7 +12,14 @@ type CanvasProps = {
   onStroke: (stroke: Stroke) => void;
   onClear: () => void;
   onUndo: () => void;
+  /** Drawer: send the stroke being drawn, in small chunks (start = new stroke) */
+  onLiveStroke?: (stroke: Stroke, start: boolean) => void;
+  /** Guessers: the drawer's stroke in progress, drawn on the overlay */
+  liveStroke?: Stroke | null;
 };
+
+/** How often the drawer sends live stroke updates */
+const LIVE_INTERVAL_MS = 50;
 
 const COLORS = [
   "#000000", "#FFFFFF", "#6B7280",
@@ -32,7 +39,7 @@ const TOOLS: { id: Tool; icon: string; label: string }[] = [
   { id: "line",   icon: "📏", label: "Line" },
 ];
 
-export default function Canvas({ isDrawer, strokes, onStroke, onClear, onUndo }: CanvasProps) {
+export default function Canvas({ isDrawer, strokes, onStroke, onClear, onUndo, onLiveStroke, liveStroke }: CanvasProps) {
   const canvasRef     = useRef<HTMLCanvasElement>(null);
   const previewRef    = useRef<HTMLCanvasElement>(null);
   const lastStrokeCount = useRef(0);
@@ -40,6 +47,9 @@ export default function Canvas({ isDrawer, strokes, onStroke, onClear, onUndo }:
   const currentPoints = useRef<{ x: number; y: number }[]>([]);
   const lineStartRef  = useRef<{ x: number; y: number } | null>(null);
   const lastPosRef    = useRef<{ x: number; y: number } | null>(null);
+  const livePending   = useRef<{ x: number; y: number }[]>([]);
+  const liveIsStart   = useRef(true);
+  const liveLastSent  = useRef(0);
 
   const [tool,      setTool]      = useState<Tool>("pen");
   const [color,     setColor]     = useState("#000000");
@@ -90,6 +100,16 @@ export default function Canvas({ isDrawer, strokes, onStroke, onClear, onUndo }:
   useEffect(() => {
     if (strokes.length === 0) { lastStrokeCount.current = 0; redraw(); }
   }, [strokes.length, redraw]);
+
+  // ── Live stroke from the drawer (guessers only) ───────────────────────────
+  useEffect(() => {
+    if (isDrawer) return;
+    const c = previewRef.current;
+    const ctx = c?.getContext("2d");
+    if (!c || !ctx) return;
+    ctx.clearRect(0, 0, c.width, c.height);
+    if (liveStroke) drawStroke(ctx, liveStroke);
+  }, [liveStroke, isDrawer]);
 
   // ── Keyboard shortcuts ────────────────────────────────────────────────────
   useEffect(() => {
@@ -157,6 +177,18 @@ export default function Canvas({ isDrawer, strokes, onStroke, onClear, onUndo }:
     ctx.stroke();
   }
 
+  // ── Live streaming (drawer) ───────────────────────────────────────────────
+  /** Send the points gathered since the last update, at most every LIVE_INTERVAL_MS */
+  function flushLive() {
+    if (!onLiveStroke || livePending.current.length === 0) return;
+    const now = Date.now();
+    if (now - liveLastSent.current < LIVE_INTERVAL_MS) return;
+    liveLastSent.current = now;
+    onLiveStroke({ points: livePending.current, color: activeColor, size }, liveIsStart.current);
+    livePending.current = [];
+    liveIsStart.current = false;
+  }
+
   // ── Event handlers ────────────────────────────────────────────────────────
   function handleStart(e: React.MouseEvent | React.TouchEvent) {
     if (!isDrawer) return;
@@ -183,6 +215,10 @@ export default function Canvas({ isDrawer, strokes, onStroke, onClear, onUndo }:
     // pen / eraser
     isDrawing.current = true;
     currentPoints.current = [pos];
+    livePending.current = [pos];
+    liveIsStart.current = true;
+    liveLastSent.current = 0;
+    flushLive();
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -205,11 +241,19 @@ export default function Canvas({ isDrawer, strokes, onStroke, onClear, onUndo }:
     lastPosRef.current = pos;
 
     if (tool === "line") {
-      if (lineStartRef.current) drawLinePreview(lineStartRef.current, pos);
+      if (lineStartRef.current) {
+        drawLinePreview(lineStartRef.current, pos);
+        // A line is re-sent whole each time, so every update starts a new live stroke
+        livePending.current = [lineStartRef.current, pos];
+        liveIsStart.current = true;
+        flushLive();
+      }
       return;
     }
 
     currentPoints.current.push(pos);
+    livePending.current.push(pos);
+    flushLive();
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");

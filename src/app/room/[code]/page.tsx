@@ -191,6 +191,8 @@ function RoomSession({ code, name }: { code: string; name: string }) {
   const [wordChoices, setWordChoices] = useState<string[]>([]);
   const [chatEntries, setChatEntries] = useState<ChatEntry[]>([]);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
+  /** The drawer's stroke in progress (guessers only) */
+  const [liveStroke, setLiveStroke] = useState<Stroke | null>(null);
   const [revealedWord, setRevealedWord] = useState<string | null>(null);
   const [hasGeoGuessed, setHasGeoGuessed] = useState(false);
   const [geoResults, setGeoResults] = useState<GeoGuessResult[] | null>(null);
@@ -328,6 +330,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
         case "phase-change":
           setGame(msg.game);
           setStrokes(msg.game.strokes);
+          setLiveStroke(null);
           setRevealedWord(null);
           // Clear word choices when we move to drawing (drawer already picked)
           if (msg.game.phase === "drawing" || msg.game.phase === "lobby") {
@@ -361,10 +364,21 @@ function RoomSession({ code, name }: { code: string; name: string }) {
           break;
 
         case "draw-stroke":
+          // The finished stroke replaces the live preview
+          setLiveStroke(null);
           setStrokes((prev) => [...prev, msg.stroke]);
           break;
 
+        case "draw-live": {
+          const { stroke, start } = msg;
+          setLiveStroke((prev) =>
+            start || !prev ? stroke : { ...prev, points: [...prev.points, ...stroke.points] }
+          );
+          break;
+        }
+
         case "clear-canvas":
+          setLiveStroke(null);
           setStrokes([]);
           break;
 
@@ -451,6 +465,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
           break;
 
         case "undo-stroke":
+          setLiveStroke(null);
           setStrokes((prev) => prev.slice(0, -1));
           break;
 
@@ -992,6 +1007,8 @@ function RoomSession({ code, name }: { code: string; name: string }) {
             }}
             onClear={() => { setStrokes([]); send({ type: "clear-canvas" }); }}
             onUndo={() => { setStrokes((prev) => prev.slice(0, -1)); send({ type: "undo-stroke" }); }}
+            onLiveStroke={(stroke, start) => send({ type: "draw-live", stroke, start })}
+            liveStroke={liveStroke}
           />
         </div>
 

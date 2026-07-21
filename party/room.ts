@@ -116,6 +116,9 @@ export class RoomServer extends Server {
       case "clear-canvas":
         this.handleClearCanvas(sender);
         break;
+      case "draw-live":
+        this.handleDrawLive(sender, data.stroke, data.start);
+        break;
       case "guess":
         this.handleGuess(sender, data.text);
         break;
@@ -388,6 +391,15 @@ export class RoomServer extends Server {
 
     this.strokes.push(stroke);
     this.broadcastExcept(conn.id, { type: "draw-stroke", stroke });
+  }
+
+  /** Relay the drawer's stroke-in-progress so guessers watch it being drawn (not stored) */
+  private handleDrawLive(conn: Connection, raw: unknown, start: unknown) {
+    if (this.phase !== "drawing") return;
+    if (conn.id !== this.getCurrentDrawerId()) return;
+    const stroke = sanitizeStroke(raw);
+    if (!stroke || stroke.fill) return;
+    this.broadcastExcept(conn.id, { type: "draw-live", stroke, start: start === true });
   }
 
   private handleClearCanvas(conn: Connection) {

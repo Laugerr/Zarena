@@ -108,7 +108,9 @@ export type ClientMessage =
   | { type: "end-game" }
   | { type: "kick"; playerId: string }
   | { type: "undo-stroke" }
-  | { type: "select-game"; view: LobbyView };
+  | { type: "select-game"; view: LobbyView }
+  /** Stroke in progress: `start` begins a new one, otherwise the points are appended */
+  | { type: "draw-live"; stroke: Stroke; start: boolean };
 
 /** Which lobby screen the room is on: the game hub or one game's lobby (chosen by the host) */
 export type LobbyView = "hub" | "draw" | "geo";
@@ -139,4 +141,5 @@ export type ServerMessage =
   | { type: "geo-hint"; hint: string }
   | { type: "correct-guesser-chat"; playerName: string; text: string }
   | { type: "undo-stroke" }
-  | { type: "so-close" };
+  | { type: "so-close" }
+  | { type: "draw-live"; stroke: Stroke; start: boolean };
