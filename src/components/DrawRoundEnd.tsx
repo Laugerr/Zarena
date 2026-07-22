@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { Player, Stroke } from "@/lib/types";
 import { drawStroke } from "@/lib/canvas";
@@ -17,27 +17,66 @@ type DrawRoundEndProps = {
   strokes: Stroke[];
 };
 
-function StrokeCanvas({ strokes }: { strokes: Stroke[] }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+/** Replays the drawing stroke by stroke, as a short timelapse */
+function TimelapseCanvas({ strokes }: { strokes: Stroke[] }) {
+  const baseRef = useRef<HTMLCanvasElement>(null);
+  const liveRef = useRef<HTMLCanvasElement>(null);
+  const [run, setRun] = useState(0); // bump to replay
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    const base = baseRef.current?.getContext("2d");
+    const live = liveRef.current?.getContext("2d");
+    if (!base || !live) return;
 
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    for (const stroke of strokes) drawStroke(ctx, stroke);
-  }, [strokes]);
+    base.fillStyle = "#ffffff";
+    base.fillRect(0, 0, base.canvas.width, base.canvas.height);
+    live.clearRect(0, 0, live.canvas.width, live.canvas.height);
+
+    // Each stroke takes time in proportion to its points; fills count as a short pause
+    const weights = strokes.map((s) => (s.fill ? 12 : Math.max(1, s.points.length)));
+    const total = weights.reduce((a, b) => a + b, 0);
+    const duration = Math.min(3000, Math.max(1200, total * 8));
+
+    let done = 0; // strokes fully drawn on the base canvas
+    let doneWeight = 0;
+    let frame = 0;
+    const startedAt = performance.now();
+
+    function tick(now: number) {
+      const target = Math.min(1, (now - startedAt) / duration) * total;
+      while (done < strokes.length && doneWeight + weights[done] <= target) {
+        drawStroke(base!, strokes[done]);
+        doneWeight += weights[done];
+        done++;
+      }
+      live!.clearRect(0, 0, live!.canvas.width, live!.canvas.height);
+      if (done < strokes.length && !strokes[done].fill) {
+        const s = strokes[done];
+        const count = Math.floor(((target - doneWeight) / weights[done]) * s.points.length);
+        if (count > 0) drawStroke(live!, { ...s, points: s.points.slice(0, count) });
+      }
+      if (done < strokes.length) frame = requestAnimationFrame(tick);
+    }
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [strokes, run]);
 
   return (
-    <canvas
-      ref={canvasRef}
-      width={800}
-      height={600}
-      className="w-full h-full rounded-2xl"
-    />
+    <div className="relative w-full h-full">
+      <canvas ref={baseRef} width={800} height={600} className="w-full h-full rounded-2xl" />
+      <canvas
+        ref={liveRef}
+        width={800}
+        height={600}
+        className="pointer-events-none absolute inset-0 w-full h-full rounded-2xl"
+      />
+      <button
+        onClick={() => setRun((r) => r + 1)}
+        className="absolute bottom-2 right-2 rounded-xl bg-surface/80 px-2.5 py-1 text-[11px] font-bold text-white/80 backdrop-blur transition-all hover:bg-accent hover:text-white active:scale-90"
+      >
+        🔁 Replay
+      </button>
+    </div>
   );
 }
 
@@ -97,7 +136,7 @@ export default function DrawRoundEnd({
           className="animate-slide-up w-full max-w-xs sm:max-w-sm aspect-[4/3] glass rounded-2xl overflow-hidden border border-surface-lighter/40"
           style={{ animationDelay: "120ms" }}
         >
-          <StrokeCanvas strokes={strokes} />
+          <TimelapseCanvas strokes={strokes} />
         </div>
       )}
 
