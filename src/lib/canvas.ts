@@ -111,3 +111,20 @@ export function drawStroke(ctx: CanvasRenderingContext2D, stroke: Stroke) {
 
   ctx.stroke();
 }
+
+// ---------------------------------------------------------------------------
+// Snapshots (gallery)
+// ---------------------------------------------------------------------------
+
+/** Render a finished drawing to an image, for the end-of-game gallery */
+export function renderStrokesToImage(strokes: Stroke[]): string {
+  const canvas = document.createElement("canvas");
+  canvas.width = 800;
+  canvas.height = 600;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return "";
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  for (const s of strokes) drawStroke(ctx, s);
+  return canvas.toDataURL("image/jpeg", 0.85);
+}

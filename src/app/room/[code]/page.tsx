@@ -37,6 +37,8 @@ const MapLoading = () => (
 const GeoGuessMap = dynamic(() => import("@/components/GeoGuessMap"), { ssr: false, loading: MapLoading });
 const GeoResults = dynamic(() => import("@/components/GeoResults"), { ssr: false, loading: MapLoading });
 import DrawRoundEnd from "@/components/DrawRoundEnd";
+import DrawingGallery, { type GalleryItem } from "@/components/DrawingGallery";
+import { renderStrokesToImage } from "@/lib/canvas";
 
 function formatTimer(seconds: number): string {
   if (seconds < 60) return String(seconds);
@@ -193,6 +195,9 @@ function RoomSession({ code, name }: { code: string; name: string }) {
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   /** The drawer's stroke in progress (guessers only) */
   const [liveStroke, setLiveStroke] = useState<Stroke | null>(null);
+  /** Every finished drawing of this game, shown at the end */
+  const [gallery, setGallery] = useState<GalleryItem[]>([]);
+  const strokesRef = useRef<Stroke[]>([]);
   const [revealedWord, setRevealedWord] = useState<string | null>(null);
   const [hasGeoGuessed, setHasGeoGuessed] = useState(false);
   const [geoResults, setGeoResults] = useState<GeoGuessResult[] | null>(null);
@@ -210,6 +215,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
   const playersRef = useRef<Player[]>([]);
   useEffect(() => { playersRef.current = players; }, [players]);
   useEffect(() => { gameRef.current = game; }, [game]);
+  useEffect(() => { strokesRef.current = strokes; }, [strokes]);
 
   const chatIdCounter = useRef(0);
 
@@ -313,6 +319,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
         case "game-started":
           setGame(msg.game);
           setStrokes([]);
+          setGallery([]);
           setChatEntries([]);
           setRevealedWord(null);
           setHasGeoGuessed(false);
@@ -427,7 +434,14 @@ function RoomSession({ code, name }: { code: string; name: string }) {
           break;
         }
 
-        case "round-end":
+        case "round-end": {
+          // Keep the drawing for the end-of-game gallery
+          if (strokesRef.current.length > 0) {
+            const drawerId = gameRef.current?.currentDrawer;
+            const drawerName = playersRef.current.find((p) => p.id === drawerId)?.name ?? "Someone";
+            const image = renderStrokesToImage(strokesRef.current);
+            if (image) setGallery((prev) => [...prev, { word: msg.word, drawerName, image }]);
+          }
           // Snapshot scores before updating so DrawRoundEnd can show gained points
           setPrevScores(Object.fromEntries(playersRef.current.map((p) => [p.id, p.score])));
           setRevealedWord(msg.word);
@@ -445,6 +459,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
           });
           playRoundEnd();
           break;
+        }
 
         case "game-end":
           setGame((prev) => (prev ? { ...prev, phase: "gameEnd" } : null));
@@ -690,7 +705,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
     return (
       <>
       {showConfetti && <Confetti onDone={() => setShowConfetti(false)} />}
-      <main className="relative flex flex-1 min-h-0 flex-col items-center justify-center gap-6 sm:gap-10 p-4 bg-dots overflow-y-auto">
+      <main className="relative flex flex-1 min-h-0 flex-col items-center justify-center-safe gap-6 sm:gap-10 p-4 bg-dots overflow-y-auto">
         <Link href="/" className="absolute top-3 left-3 rounded-xl bg-surface-light/70 border border-surface-lighter/40 px-3 py-1.5 text-xs font-bold text-foreground/40 hover:text-foreground/70 hover:bg-surface-lighter transition-all">
           ← Home
         </Link>
@@ -754,6 +769,8 @@ function RoomSession({ code, name }: { code: string; name: string }) {
             <span className="text-sm">Waiting for host to rematch...</span>
           </div>
         )}
+
+        <DrawingGallery items={gallery} />
       </main>
       </>
     );
