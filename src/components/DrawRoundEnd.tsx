@@ -102,7 +102,7 @@ export default function DrawRoundEnd({
   const isLastRound = round >= totalRounds;
 
   return (
-    <main className="relative flex flex-1 min-h-0 flex-col items-center justify-center gap-4 sm:gap-6 p-4 bg-dots overflow-y-auto">
+    <main className="relative flex flex-1 min-h-0 flex-col items-center justify-center-safe gap-4 sm:gap-6 bg-dots overflow-y-auto px-4 pt-12 pb-6 *:shrink-0">
       {/* Home button */}
       <Link
         href="/"
@@ -112,7 +112,7 @@ export default function DrawRoundEnd({
       </Link>
 
       {/* Title */}
-      <div className="text-center animate-slide-up pt-6 sm:pt-0">
+      <div className="text-center animate-slide-up">
         <div className="text-4xl sm:text-5xl mb-2 animate-wiggle">⏰</div>
         <h2 className="text-2xl sm:text-3xl font-black">Round {round} Over!</h2>
       </div>
@@ -130,10 +130,12 @@ export default function DrawRoundEnd({
         </span>
       </div>
 
+      {/* Drawing + results: stacked on phones, side by side when there is width to spare */}
+      <div className="flex w-full max-w-sm flex-col items-center gap-4 sm:gap-6 lg:max-w-3xl lg:flex-row lg:items-start short-land:max-w-2xl short-land:flex-row short-land:items-start">
       {/* Canvas preview */}
       {strokes.length > 0 && (
         <div
-          className="animate-slide-up w-full max-w-xs sm:max-w-sm aspect-[4/3] glass rounded-2xl overflow-hidden border border-surface-lighter/40"
+          className="animate-slide-up w-full max-w-xs sm:max-w-sm lg:max-w-none lg:flex-1 short-land:max-w-none short-land:flex-1 aspect-[4/3] shrink-0 glass rounded-2xl overflow-hidden border border-surface-lighter/40"
           style={{ animationDelay: "120ms" }}
         >
           <TimelapseCanvas strokes={strokes} />
@@ -142,7 +144,7 @@ export default function DrawRoundEnd({
 
       {/* Player results */}
       <div
-        className="w-full max-w-sm flex flex-col gap-2 stagger"
+        className="w-full max-w-sm flex flex-col gap-2 stagger lg:flex-1 short-land:flex-1"
         style={{ animationDelay: "150ms" }}
       >
         {sorted.map((p, newRank) => {
@@ -192,6 +194,8 @@ export default function DrawRoundEnd({
             </div>
           );
         })}
+      </div>
+
       </div>
 
       {/* Countdown */}
