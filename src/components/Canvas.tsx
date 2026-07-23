@@ -321,152 +321,142 @@ export default function Canvas({ isDrawer, strokes, onStroke, onClear, onUndo, o
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
-    <div className="flex flex-col items-center gap-2 sm:gap-3 h-full min-h-0 overflow-hidden">
+    <div className="flex h-full min-h-0 w-full flex-col items-center gap-2 short-land:flex-row short-land:items-stretch short-land:gap-1.5">
 
-      {/* Canvas + overlays */}
-      <div
-        className="relative w-full max-w-[800px] min-h-0 flex-1"
-        onMouseLeave={() => { setCursorPos(null); handleEnd(); }}
-      >
-        <canvas
-          ref={canvasRef}
-          width={800}
-          height={600}
-          className="w-full h-full rounded-2xl border-2 border-surface-lighter bg-white touch-none"
-          style={{ aspectRatio: "4/3", maxHeight: "100%", cursor: isDrawer ? "none" : "default" }}
-          onMouseDown={handleStart}
-          onMouseMove={handleMove}
-          onMouseUp={handleEnd}
-          onTouchStart={handleStart}
-          onTouchMove={handleMove}
-          onTouchEnd={handleEnd}
-        />
-
-        {/* Line preview overlay */}
-        <canvas
-          ref={previewRef}
-          width={800}
-          height={600}
-          className="pointer-events-none absolute inset-0 w-full h-full rounded-2xl"
-          style={{ aspectRatio: "4/3", maxHeight: "100%" }}
-        />
-
-        {/* Cursor preview */}
-        {isDrawer && cursorPos && tool !== "fill" && (
-          <div
-            className="pointer-events-none absolute rounded-full border-2 transition-none"
-            style={{
-              left: cursorPos.x,
-              top: cursorPos.y,
-              width: cssCursorSize,
-              height: cssCursorSize,
-              transform: "translate(-50%, -50%)",
-              backgroundColor:
-                tool === "eraser" ? "rgba(200,200,200,0.3)" : `${activeColor}28`,
-              borderColor: tool === "eraser" ? "#9ca3af" : activeColor,
-            }}
+      {/* Stage: the board keeps 4:3 and is as large as the free space allows, in both directions */}
+      <div className="flex min-h-0 w-full min-w-0 flex-1 items-center justify-center [container-type:size]">
+        <div
+          className="relative h-[min(100cqh,calc(100cqw*3/4))] w-[min(100cqw,calc(100cqh*4/3))]"
+          onMouseLeave={() => { setCursorPos(null); handleEnd(); }}
+        >
+          <canvas
+            ref={canvasRef}
+            width={800}
+            height={600}
+            className="block h-full w-full rounded-2xl border-2 border-surface-lighter bg-white touch-none"
+            style={{ cursor: isDrawer ? "none" : "default" }}
+            onMouseDown={handleStart}
+            onMouseMove={handleMove}
+            onMouseUp={handleEnd}
+            onTouchStart={handleStart}
+            onTouchMove={handleMove}
+            onTouchEnd={handleEnd}
           />
-        )}
-        {isDrawer && cursorPos && tool === "fill" && (
-          <div
-            className="pointer-events-none absolute text-xl select-none"
-            style={{ left: cursorPos.x + 6, top: cursorPos.y - 20 }}
-          >
-            🪣
-          </div>
-        )}
+
+          {/* Line preview / live stroke overlay */}
+          <canvas
+            ref={previewRef}
+            width={800}
+            height={600}
+            className="pointer-events-none absolute inset-0 h-full w-full rounded-2xl"
+          />
+
+          {/* Cursor preview */}
+          {isDrawer && cursorPos && tool !== "fill" && (
+            <div
+              className="pointer-events-none absolute rounded-full border-2 transition-none"
+              style={{
+                left: cursorPos.x,
+                top: cursorPos.y,
+                width: cssCursorSize,
+                height: cssCursorSize,
+                transform: "translate(-50%, -50%)",
+                backgroundColor:
+                  tool === "eraser" ? "rgba(200,200,200,0.3)" : `${activeColor}28`,
+                borderColor: tool === "eraser" ? "#9ca3af" : activeColor,
+              }}
+            />
+          )}
+          {isDrawer && cursorPos && tool === "fill" && (
+            <div
+              className="pointer-events-none absolute text-xl select-none"
+              style={{ left: cursorPos.x + 6, top: cursorPos.y - 20 }}
+            >
+              🪣
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Toolbar */}
+      {/* Toolbar: wraps onto more lines on narrow screens instead of hiding tools off-screen;
+          on phones held sideways it becomes a column beside the canvas */}
       {isDrawer && (
-        <div className="glass shrink-0 w-full max-w-[800px] rounded-2xl overflow-hidden">
-
-          {/* Row 1 — Colors */}
-          <div className="flex items-center gap-1.5 overflow-x-auto px-3 py-2.5 scrollbar-none">
-            {COLORS.map((c) => (
-              <button
-                key={c}
-                onClick={() => { setColor(c); if (tool === "eraser") setTool("pen"); }}
-                title={c}
-                className={`shrink-0 h-7 w-7 rounded-full border-2 transition-all ${
-                  color === c && tool !== "eraser"
-                    ? "scale-125 border-foreground shadow-md ring-2 ring-foreground/20"
-                    : "border-surface-lighter hover:scale-110 hover:border-foreground/40"
-                }`}
-                style={{ backgroundColor: c }}
-              />
-            ))}
-          </div>
-
-          <div className="h-px bg-surface-lighter/30 mx-3" />
-
-          {/* Row 2 — Sizes + tools + undo + clear */}
-          <div className="flex items-center gap-2 px-3 py-2 overflow-x-auto scrollbar-none">
-            {/* Active color dot */}
-            <div
-              className="shrink-0 h-7 w-7 rounded-full border-2 border-surface-lighter shadow-inner"
-              style={{ backgroundColor: tool === "eraser" ? "#FFFFFF" : color }}
-            />
-            <div className="shrink-0 h-5 w-px bg-surface-lighter/50" />
-
-            {/* Size dots */}
-            {SIZES.map((s) => (
-              <button
-                key={s}
-                onClick={() => setSize(s)}
-                className={`shrink-0 flex h-9 w-9 items-center justify-center rounded-xl transition-all ${
-                  size === s
-                    ? "bg-accent/25 border border-accent"
-                    : "hover:bg-surface-lighter"
-                }`}
-              >
-                <div
-                  className="rounded-full"
-                  style={{
-                    backgroundColor: tool === "eraser" ? "#6B7280" : color,
-                    width: Math.min(s * 0.75, 22),
-                    height: Math.min(s * 0.75, 22),
-                  }}
+        <div className="glass w-full max-w-[800px] shrink-0 rounded-2xl px-2 py-2 sm:px-3 short-land:w-auto short-land:overflow-y-auto short-land:px-1.5 short-land:py-1.5">
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 short-land:flex-col short-land:flex-nowrap short-land:gap-y-1.5">
+            {/* Colors */}
+            <div className="flex flex-wrap justify-center gap-1 sm:gap-1.5 short-land:grid short-land:grid-cols-6 short-land:gap-1">
+              {COLORS.map((c) => (
+                <button
+                  key={c}
+                  onClick={() => { setColor(c); if (tool === "eraser") setTool("pen"); }}
+                  title={c}
+                  aria-label={`Color ${c}`}
+                  className={`h-6 w-6 shrink-0 rounded-full border-2 transition-all sm:h-7 sm:w-7 ${
+                    color === c && tool !== "eraser"
+                      ? "scale-110 border-foreground shadow-md ring-2 ring-foreground/20"
+                      : "border-surface-lighter hover:scale-110 hover:border-foreground/40"
+                  }`}
+                  style={{ backgroundColor: c }}
                 />
-              </button>
-            ))}
+              ))}
+            </div>
 
-            <div className="shrink-0 h-5 w-px bg-surface-lighter/50" />
+            {/* Sizes, tools, undo, clear */}
+            <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-1.5 short-land:grid short-land:grid-cols-5 short-land:gap-1">
+              {SIZES.map((s) => (
+                <button
+                  key={s}
+                  onClick={() => setSize(s)}
+                  aria-label={`Brush size ${s}`}
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition-all sm:h-9 sm:w-9 ${
+                    size === s ? "border border-accent bg-accent/25" : "hover:bg-surface-lighter"
+                  }`}
+                >
+                  <div
+                    className="rounded-full"
+                    style={{
+                      backgroundColor: tool === "eraser" ? "#6B7280" : color,
+                      width: Math.min(s * 0.6, 20),
+                      height: Math.min(s * 0.6, 20),
+                    }}
+                  />
+                </button>
+              ))}
 
-            {/* Tool buttons */}
-            {TOOLS.map((t) => (
+              <div className="mx-0.5 h-5 w-px shrink-0 bg-surface-lighter/50 short-land:hidden" />
+
+              {TOOLS.map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => setTool(t.id)}
+                  title={t.label}
+                  aria-label={t.label}
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-sm transition-all sm:h-9 sm:w-9 ${
+                    tool === t.id
+                      ? "border border-accent bg-accent/25 text-accent-light"
+                      : "bg-surface-lighter/50 text-foreground/50 hover:bg-surface-lighter hover:text-foreground"
+                  }`}
+                >
+                  {t.icon}
+                </button>
+              ))}
+
+              <div className="mx-0.5 h-5 w-px shrink-0 bg-surface-lighter/50 short-land:hidden" />
+
               <button
-                key={t.id}
-                onClick={() => setTool(t.id)}
-                title={t.label}
-                className={`shrink-0 rounded-xl px-2.5 py-1.5 text-sm font-bold transition-all whitespace-nowrap ${
-                  tool === t.id
-                    ? "bg-accent/25 border border-accent text-accent-light"
-                    : "bg-surface-lighter/50 text-foreground/50 hover:bg-surface-lighter hover:text-foreground"
-                }`}
+                onClick={onUndo}
+                title="Undo (Ctrl+Z)"
+                className="h-8 shrink-0 whitespace-nowrap rounded-xl bg-surface-lighter/50 px-2.5 text-xs font-bold short-land:col-span-3 text-foreground/50 transition-all hover:bg-surface-lighter hover:text-foreground sm:h-9"
               >
-                {t.icon}
+                ↩ Undo
               </button>
-            ))}
-
-            <div className="shrink-0 h-5 w-px bg-surface-lighter/50" />
-
-            {/* Undo */}
-            <button
-              onClick={onUndo}
-              title="Undo (Ctrl+Z)"
-              className="shrink-0 rounded-xl bg-surface-lighter/50 px-3 py-1.5 text-xs font-bold text-foreground/50 transition-all hover:bg-surface-lighter hover:text-foreground whitespace-nowrap"
-            >
-              ↩ Undo
-            </button>
-
-            {/* Clear */}
-            <button
-              onClick={onClear}
-              className="shrink-0 rounded-xl bg-danger/10 px-3 py-1.5 text-xs font-bold text-danger transition-all hover:bg-danger/20 active:scale-90 whitespace-nowrap"
-            >
-              🗑️ Clear
-            </button>
+              <button
+                onClick={onClear}
+                className="h-8 shrink-0 whitespace-nowrap rounded-xl bg-danger/10 px-2.5 text-xs font-bold short-land:col-span-2 text-danger transition-all hover:bg-danger/20 active:scale-90 sm:h-9"
+              >
+                🗑️ Clear
+              </button>
+            </div>
           </div>
         </div>
       )}
