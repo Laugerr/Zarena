@@ -26,7 +26,7 @@ import GeoLobby from "@/components/GeoLobby";
 import Canvas from "@/components/Canvas";
 import ChatBox, { type ChatEntry } from "@/components/ChatBox";
 import WordPicker from "@/components/WordPicker";
-import Scoreboard from "@/components/Scoreboard";
+import Scoreboard, { ScoreStrip } from "@/components/Scoreboard";
 import GeoStreetView from "@/components/GeoStreetView";
 // Leaflet touches `window` at import time, so the map components must only load in the browser
 const MapLoading = () => (
@@ -107,7 +107,7 @@ function NameGate({
   }
 
   return (
-    <main className="relative flex flex-1 min-h-0 flex-col items-center justify-center overflow-y-auto bg-dots p-4">
+    <main className="relative flex flex-1 min-h-0 flex-col items-center justify-center-safe overflow-y-auto bg-dots p-4 *:shrink-0">
       <div className="animate-slide-up w-full max-w-sm">
         <div className="mb-6 text-center">
           <h1 className="bg-gradient-to-r from-purple-400 via-pink-400 to-amber-400 bg-clip-text text-5xl font-black tracking-tighter text-transparent">
@@ -659,7 +659,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
   // --- PICKING PHASE (drawer picks a word) ---
   if (phase === "picking" && isDrawer && wordChoices.length > 0) {
     return (
-      <main className="relative flex flex-1 min-h-0 flex-col items-center justify-center overflow-y-auto">
+      <main className="relative flex flex-1 min-h-0 flex-col items-center justify-center-safe overflow-y-auto px-4 pt-12 pb-6 *:shrink-0">
         <Link href="/" className="absolute top-3 left-3 rounded-xl bg-surface-light/70 border border-surface-lighter/40 px-3 py-1.5 text-xs font-bold text-foreground/40 hover:text-foreground/70 hover:bg-surface-lighter transition-all">
           ← Home
         </Link>
@@ -676,7 +676,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
   if (phase === "picking") {
     const drawerName = players.find((p) => p.id === game.currentDrawer)?.name;
     return (
-      <main className="relative flex flex-1 min-h-0 flex-col items-center justify-center gap-6 sm:gap-8 bg-dots overflow-y-auto p-4">
+      <main className="relative flex flex-1 min-h-0 flex-col items-center justify-center-safe gap-6 sm:gap-8 bg-dots overflow-y-auto px-4 pt-12 pb-6 *:shrink-0">
         <Link href="/" className="absolute top-3 left-3 rounded-xl bg-surface-light/70 border border-surface-lighter/40 px-3 py-1.5 text-xs font-bold text-foreground/40 hover:text-foreground/70 hover:bg-surface-lighter transition-all">
           ← Home
         </Link>
@@ -705,7 +705,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
     return (
       <>
       {showConfetti && <Confetti onDone={() => setShowConfetti(false)} />}
-      <main className="relative flex flex-1 min-h-0 flex-col items-center justify-center-safe gap-6 sm:gap-10 p-4 bg-dots overflow-y-auto">
+      <main className="relative flex flex-1 min-h-0 flex-col items-center justify-center-safe gap-6 sm:gap-10 bg-dots overflow-y-auto px-4 pt-12 pb-6 *:shrink-0">
         <Link href="/" className="absolute top-3 left-3 rounded-xl bg-surface-light/70 border border-surface-lighter/40 px-3 py-1.5 text-xs font-bold text-foreground/40 hover:text-foreground/70 hover:bg-surface-lighter transition-all">
           ← Home
         </Link>
@@ -797,7 +797,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
     const totalPlayers = players.length;
 
     return (
-      <main className="flex flex-1 min-h-0 flex-col gap-2 sm:gap-3 p-2 sm:p-3 bg-gradient-game overflow-hidden">
+      <main className="flex flex-1 min-h-0 flex-col gap-2 sm:gap-3 p-2 sm:p-3 short-land:gap-1.5 short-land:p-1.5 bg-gradient-game overflow-hidden">
         {/* Top bar */}
         <div className="glass rounded-2xl px-3 sm:px-5 py-2 sm:py-3 shrink-0">
           <div className="flex items-center justify-between">
@@ -855,9 +855,9 @@ function RoomSession({ code, name }: { code: string; name: string }) {
         </div>
 
         {/* Street View + Map */}
-        <div className="flex flex-1 gap-2 sm:gap-3 min-h-0 flex-col lg:flex-row overflow-hidden">
+        <div className="flex flex-1 gap-2 sm:gap-3 min-h-0 flex-col lg:flex-row short-land:flex-row short-land:gap-1.5 overflow-hidden">
           {/* Street View */}
-          <div className="flex-[2] min-h-0 min-h-[180px] sm:min-h-[250px]">
+          <div className="flex-[2] min-h-[180px] sm:min-h-[250px] short-land:min-h-0">
             <GeoStreetView
               lat={game.geoLocation.lat}
               lng={game.geoLocation.lng}
@@ -867,7 +867,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
           </div>
 
           {/* Guess Map */}
-          <div className="flex-1 min-h-[180px] lg:max-w-80 lg:min-h-0">
+          <div className="flex-1 min-h-[180px] lg:max-w-80 lg:min-h-0 short-land:min-h-0 short-land:max-w-[42%]">
             <GeoGuessMap
               onGuess={(position) => {
                 setHasGeoGuessed(true);
@@ -900,62 +900,80 @@ function RoomSession({ code, name }: { code: string; name: string }) {
 
   // --- DRAWING ---
   const drawerName = players.find((p) => p.id === game.currentDrawer)?.name;
+  const guessedCount = players.filter((p) => p.hasGuessedCorrectly).length;
+  const guesserCount = players.filter((p) => p.connected && p.id !== game.currentDrawer).length;
+
+  const chatPanel = (
+    <>
+      <div className="flex shrink-0 items-center gap-2 px-4 pt-2.5 pb-0.5">
+        <span className="text-[10px] font-bold uppercase tracking-widest text-foreground/30">
+          {chatLabel}
+        </span>
+        {isGuessing && <span className="ml-auto h-2 w-2 animate-pulse rounded-full bg-success" />}
+      </div>
+      <div className="min-h-0 flex-1 overflow-hidden">
+        <ChatBox entries={chatEntries} onGuess={sendChat} disabled={false} placeholder={chatPlaceholder} />
+      </div>
+    </>
+  );
 
   return (
-    <main className="flex flex-1 min-h-0 flex-col gap-2 sm:gap-3 p-2 sm:p-3 bg-gradient-game overflow-hidden">
-      {/* Top Bar */}
-      <div className="glass flex items-center justify-between rounded-2xl px-3 sm:px-5 py-2 sm:py-3 shrink-0">
-        <div className="flex items-center gap-2 sm:gap-3">
-          <Link href="/" className="rounded-lg bg-surface-lighter/60 px-2 py-1 text-[10px] sm:text-xs font-bold text-foreground/40 hover:text-foreground/70 hover:bg-surface-lighter transition-all">
-            ← Home
+    <main className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden bg-gradient-game p-2 sm:gap-3 sm:p-3 short-land:gap-1.5 short-land:p-1.5">
+      {/* Top bar: [home · round · status] [word or hint] [timer] */}
+      <div className="glass grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-2xl px-2 py-1.5 sm:gap-3 sm:px-4 sm:py-2.5">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+          <Link
+            href="/"
+            aria-label="Home"
+            className="rounded-lg bg-surface-lighter/60 px-2 py-1 text-xs font-bold text-foreground/40 transition-all hover:bg-surface-lighter hover:text-foreground/70"
+          >
+            ←<span className="hidden sm:inline"> Home</span>
           </Link>
           {isHost && (
             <button
               onClick={() => { if (confirm("End game and return to lobby?")) send({ type: "end-game" }); }}
-              className="rounded-lg bg-danger/20 px-2 py-1 text-[10px] sm:text-xs font-bold text-danger transition-all hover:bg-danger/30 active:scale-90"
+              aria-label="End game"
+              title="End game"
+              className="rounded-lg bg-danger/20 px-2 py-1 text-xs font-bold text-danger transition-all hover:bg-danger/30 active:scale-90"
             >
               ✕
             </button>
           )}
-          <span className="rounded-xl bg-accent/20 px-2 sm:px-3 py-1 text-xs font-black text-accent-light">
+          <span className="whitespace-nowrap rounded-xl bg-accent/20 px-2 py-1 text-xs font-black text-accent-light">
             {game.round}/{game.totalRounds}
           </span>
-          {!isDrawer && phase === "drawing" && (
-            <span className="text-xs text-foreground/30">
-              🎨 <span className="text-pink">{drawerName}</span>
-            </span>
-          )}
-          {isDrawer && phase === "drawing" && (
-            <span className="text-xs font-bold text-foreground/40">
-              {players.filter((p) => p.hasGuessedCorrectly).length}/{players.filter((p) => p.connected && p.id !== game.currentDrawer).length} guessed
+          {phase === "drawing" && (
+            <span className="hidden truncate text-xs text-foreground/40 md:inline">
+              {isDrawer ? (
+                <span className="font-bold">{guessedCount}/{guesserCount} guessed</span>
+              ) : (
+                <>🎨 <span className="text-pink">{drawerName}</span></>
+              )}
             </span>
           )}
         </div>
 
-        {/* Word / Hint */}
-        <div className="text-center">
+        {/* Word / hint */}
+        <div className="flex min-w-0 justify-center">
           {phase === "roundEnd" && revealedWord ? (
-            <div className="flex items-center gap-2 animate-slide-up">
-              <span className="text-xs text-foreground/40 hidden sm:inline">The word was</span>
-              <span className="rounded-xl bg-warning/20 px-3 py-1.5 text-base sm:text-lg font-black text-warning glow-purple border border-warning/20">
-                {revealedWord}
-              </span>
-            </div>
+            <span className="truncate rounded-xl border border-warning/20 bg-warning/20 px-3 py-1 text-base font-black text-warning sm:text-lg">
+              {revealedWord}
+            </span>
           ) : isDrawer ? (
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-foreground/40">Draw:</span>
-              <span className="rounded-xl bg-success/20 px-4 py-1 text-lg font-black text-success">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="hidden text-sm text-foreground/40 sm:inline">Draw:</span>
+              <span className="truncate rounded-xl bg-success/20 px-3 py-1 text-base font-black text-success sm:px-4 sm:text-lg">
                 {game.currentWord}
               </span>
             </div>
           ) : (
-            <div className="flex flex-wrap items-center justify-center gap-0.5 sm:gap-1 max-w-[50vw] sm:max-w-[60vw]">
+            <div className="flex flex-wrap items-center justify-center gap-0.5 sm:gap-1">
               {(game.hint ?? "_ ".repeat(game.wordLength ?? 5).trim())
                 .split(" ")
                 .map((ch, i) => (
                   <span
                     key={i}
-                    className={`flex h-6 w-4 sm:h-8 sm:w-6 items-center justify-center rounded text-xs sm:text-base font-black ${
+                    className={`flex h-6 w-4 items-center justify-center rounded text-xs font-black sm:h-8 sm:w-6 sm:text-base ${
                       ch === "_"
                         ? "bg-surface-lighter text-foreground/20"
                         : `bg-accent/20 text-accent-light${newlyRevealedHint.has(i) ? " animate-pop" : ""}`
@@ -969,48 +987,43 @@ function RoomSession({ code, name }: { code: string; name: string }) {
         </div>
 
         {/* Timer */}
-        <div className={`flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl ${
+        <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:h-11 sm:w-11 ${
           game.timeLeft <= 10
-            ? "bg-danger/20 animate-pulse-urgent"
+            ? "animate-pulse-urgent bg-danger/20"
             : game.timeLeft <= 20
             ? "bg-warning/20"
             : "bg-surface-lighter"
         }`}>
-          <span className={`text-base sm:text-lg font-black ${
-            game.timeLeft <= 10
-              ? "text-danger"
-              : game.timeLeft <= 20
-              ? "text-warning"
-              : "text-foreground"
+          <span className={`text-base font-black sm:text-lg ${
+            game.timeLeft <= 10 ? "text-danger" : game.timeLeft <= 20 ? "text-warning" : "text-foreground"
           }`}>
             {game.timeLeft}
           </span>
         </div>
       </div>
 
-      {/* Main Game Area */}
-      <div className="flex flex-1 gap-2 sm:gap-3 min-h-0 overflow-hidden">
-        {/* Scoreboard */}
-        <div className="hidden w-48 lg:block shrink-0">
-          <Scoreboard
-            players={players}
-            currentDrawer={game.currentDrawer}
-            myId={myId}
-          />
+      {/* Below desktop width: scores in one line (🎨 marks the drawer, ✅ who got it) */}
+      <div className="-mt-0.5 shrink-0 xl:hidden short-land:hidden">
+        <ScoreStrip players={players} currentDrawer={game.currentDrawer} myId={myId} />
+      </div>
+
+      {/* Main area: [scoreboard] [canvas] [chat] — chat moves below the canvas on portrait phones and tablets */}
+      <div className="flex min-h-0 flex-1 gap-2 overflow-hidden sm:gap-3 short-land:gap-1.5">
+        <div className="hidden w-56 shrink-0 xl:block">
+          <Scoreboard players={players} currentDrawer={game.currentDrawer} myId={myId} />
         </div>
 
-        {/* Canvas */}
-        <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden relative">
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {correctFlash && (
-            <div className="absolute inset-x-0 top-3 z-10 flex justify-center animate-slide-up pointer-events-none">
-              <div className="rounded-2xl bg-success/90 border border-success px-5 py-3 shadow-lg backdrop-blur-sm">
+            <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex animate-slide-up justify-center">
+              <div className="rounded-2xl border border-success bg-success/90 px-5 py-3 shadow-lg backdrop-blur-sm">
                 <p className="text-sm font-black text-white">🎉 You got it!</p>
               </div>
             </div>
           )}
           {soCloseFlash && (
-            <div className="absolute inset-x-0 top-3 z-10 flex justify-center animate-slide-up pointer-events-none">
-              <div className="rounded-2xl bg-warning/90 border border-warning px-5 py-3 shadow-lg backdrop-blur-sm">
+            <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex animate-slide-up justify-center">
+              <div className="rounded-2xl border border-warning bg-warning/90 px-5 py-3 shadow-lg backdrop-blur-sm">
                 <p className="text-sm font-black text-white">🔥 So close!</p>
               </div>
             </div>
@@ -1029,45 +1042,15 @@ function RoomSession({ code, name }: { code: string; name: string }) {
           />
         </div>
 
-        {/* Chat — desktop */}
-        <div className="hidden w-60 shrink-0 glass rounded-3xl lg:flex lg:flex-col overflow-hidden">
-          <div className="shrink-0 px-4 pt-3 pb-1 flex items-center gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-foreground/30">
-              {chatLabel}
-            </span>
-            {isGuessing && (
-              <span className="ml-auto h-2 w-2 rounded-full bg-success animate-pulse" />
-            )}
-          </div>
-          <div className="flex-1 min-h-0 overflow-hidden">
-            <ChatBox
-              entries={chatEntries}
-              onGuess={sendChat}
-              disabled={false}
-              placeholder={chatPlaceholder}
-            />
-          </div>
+        {/* Chat beside the canvas: desktops, and phones held sideways */}
+        <div className="glass hidden w-64 shrink-0 flex-col overflow-hidden rounded-3xl lg:flex short-land:flex short-land:w-56 short-land:rounded-2xl">
+          {chatPanel}
         </div>
       </div>
 
-      {/* Chat — mobile */}
-      <div className="h-40 sm:h-48 shrink-0 lg:hidden glass rounded-3xl overflow-hidden flex flex-col">
-        <div className="shrink-0 px-4 pt-2 pb-0.5 flex items-center gap-2">
-          <span className="text-[10px] font-bold uppercase tracking-widest text-foreground/30">
-            {chatLabel}
-          </span>
-          {isGuessing && (
-            <span className="ml-auto h-2 w-2 rounded-full bg-success animate-pulse" />
-          )}
-        </div>
-        <div className="flex-1 min-h-0 overflow-hidden">
-          <ChatBox
-            entries={chatEntries}
-            onGuess={sendChat}
-            disabled={false}
-            placeholder={chatPlaceholder}
-          />
-        </div>
+      {/* Chat under the canvas: portrait phones and tablets */}
+      <div className="glass flex h-40 shrink-0 flex-col overflow-hidden rounded-3xl sm:h-48 lg:hidden short-land:hidden">
+        {chatPanel}
       </div>
     </main>
   );

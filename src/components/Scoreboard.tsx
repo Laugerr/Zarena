@@ -49,3 +49,27 @@ export default function Scoreboard({ players, currentDrawer, myId }: ScoreboardP
     </div>
   );
 }
+
+/** One-line scoreboard for screens without room for the sidebar */
+export function ScoreStrip({ players, currentDrawer, myId }: ScoreboardProps) {
+  const sorted = [...players].sort((a, b) => b.score - a.score);
+
+  return (
+    <ul className="flex gap-1.5 overflow-x-auto scrollbar-none" aria-label="Scores">
+      {sorted.map((p) => (
+        <li
+          key={p.id}
+          className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] ${
+            p.id === myId ? "border border-accent/30 bg-accent/15" : "bg-surface-light/50"
+          } ${p.id === currentDrawer ? "ring-1 ring-pink/40" : ""} ${p.connected ? "" : "opacity-40"}`}
+        >
+          <span>{getAvatar(p.id)}</span>
+          <span className="max-w-20 truncate font-semibold">{p.name}</span>
+          {p.id === currentDrawer && <span title="Drawing">🎨</span>}
+          {p.hasGuessedCorrectly && p.id !== currentDrawer && <span title="Got it!">✅</span>}
+          <span className="font-mono font-black text-accent-light">{p.score}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
