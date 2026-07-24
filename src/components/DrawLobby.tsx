@@ -74,32 +74,37 @@ export default function DrawLobby({
 
   return (
     <div className="flex flex-1 min-h-0 flex-col items-center gap-4 sm:gap-6 p-3 sm:p-4 pt-4 sm:pt-6 bg-dots overflow-y-auto">
-      {/* Header */}
-      <div className="animate-slide-up text-center">
-        <div className="flex items-center justify-center gap-3 mb-2">
-          <Link
-            href="/"
-            className="rounded-xl bg-surface-lighter px-3 py-1.5 text-xs font-bold transition-all hover:bg-surface-light hover:text-foreground/80 active:scale-90 text-foreground/50"
-          >
-            ← Home
-          </Link>
-          {/* Only the host moves the room between lobbies */}
-          {isHost && (
-            <button
-              onClick={onBack}
-              className="rounded-xl bg-surface-lighter px-3 py-1.5 text-xs font-bold transition-all hover:bg-accent hover:text-white active:scale-90"
+      {/* Header: [navigation] [title] [balance] — the title stays centred and never wraps under the buttons */}
+      <div className="animate-slide-up flex w-full max-w-5xl shrink-0 flex-col items-center gap-2">
+        <div className="grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2">
+          <div className="flex items-center gap-1.5 justify-self-start sm:gap-2">
+            <Link
+              href="/"
+              aria-label="Home"
+              className="rounded-xl bg-surface-lighter px-2.5 py-1.5 text-xs font-bold text-foreground/50 transition-all hover:bg-surface-light hover:text-foreground/80 active:scale-90 sm:px-3"
             >
-              ← Back
-            </button>
-          )}
-          <h1 className="bg-gradient-to-r from-pink-400 to-amber-400 bg-clip-text text-3xl font-black text-transparent">
+              ←<span className="hidden sm:inline"> Home</span>
+            </Link>
+            {/* Only the host moves the room between lobbies */}
+            {isHost && (
+              <button
+                onClick={onBack}
+                aria-label="Back to games"
+                className="rounded-xl bg-surface-lighter px-2.5 py-1.5 text-xs font-bold transition-all hover:bg-accent hover:text-white active:scale-90 sm:px-3"
+              >
+                ⇠<span className="hidden sm:inline"> Games</span>
+              </button>
+            )}
+          </div>
+          <h1 className="bg-gradient-to-r from-pink-400 to-amber-400 whitespace-nowrap bg-clip-text text-2xl font-black text-transparent sm:text-3xl">
             🎨 Draw & Guess
           </h1>
+          <div />
         </div>
         <div className="flex items-center justify-center gap-3">
-          <div className="glass rounded-2xl px-5 py-2 flex items-center gap-3">
+          <div className="glass flex items-center gap-2 rounded-2xl px-3 py-1.5 sm:gap-3 sm:px-5 sm:py-2">
             <span className="text-xs uppercase tracking-wider text-foreground/40">Room</span>
-            <span className="font-mono text-xl font-black tracking-[0.2em] text-cyan">
+            <span className="font-mono text-lg font-black tracking-[0.2em] text-cyan sm:text-xl">
               {code}
             </span>
             <button
