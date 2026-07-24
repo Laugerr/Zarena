@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { GeoGuessResult, GeoLocation } from "@/lib/types";
 import { MapContainer, TileLayer, Marker, Polyline, Popup } from "react-leaflet";
 import L from "leaflet";
+import { MAP_MAX_ZOOM, MAP_TILE_ATTRIBUTION, MAP_TILE_URL } from "@/lib/mapTiles";
 
 const actualIcon = new L.Icon({
   iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
@@ -33,7 +34,7 @@ type GeoResultsProps = {
 
 export default function GeoResults({ results, location, scores, myId, countdown, isLastRound }: GeoResultsProps) {
   return (
-    <div className="flex flex-1 min-h-0 flex-col gap-2 sm:gap-3 p-2 sm:p-3 bg-gradient-game overflow-hidden">
+    <div className="flex flex-1 min-h-0 flex-col gap-2 sm:gap-3 p-2 sm:p-3 short-land:gap-1.5 short-land:p-1.5 bg-gradient-game overflow-hidden">
       {/* Location name reveal + home button */}
       <div className="glass rounded-2xl px-4 sm:px-5 py-2 sm:py-3 text-center animate-slide-up shrink-0 relative">
         <Link
@@ -49,7 +50,7 @@ export default function GeoResults({ results, location, scores, myId, countdown,
       </div>
 
       {/* Main area: Map + Leaderboard */}
-      <div className="flex flex-1 gap-2 sm:gap-3 min-h-0 flex-col lg:flex-row overflow-hidden">
+      <div className="flex flex-1 gap-2 sm:gap-3 min-h-0 flex-col lg:flex-row short-land:flex-row overflow-hidden">
         {/* Results map */}
         <div className="flex-1 min-h-[200px] sm:min-h-0 glass rounded-2xl overflow-hidden">
           <MapContainer
@@ -57,9 +58,9 @@ export default function GeoResults({ results, location, scores, myId, countdown,
             zoom={3}
             className="w-full h-full"
             style={{ background: "#14142b", minHeight: "250px" }}
-            attributionControl={false}
+            attributionControl
           >
-            <TileLayer url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" />
+            <TileLayer url={MAP_TILE_URL} attribution={MAP_TILE_ATTRIBUTION} maxZoom={MAP_MAX_ZOOM} />
 
             {/* Actual location marker */}
             <Marker
@@ -103,7 +104,7 @@ export default function GeoResults({ results, location, scores, myId, countdown,
         </div>
 
         {/* Leaderboard */}
-        <div className="glass rounded-2xl p-3 sm:p-4 lg:w-72 shrink-0 overflow-y-auto max-h-48 sm:max-h-60 lg:max-h-none">
+        <div className="glass rounded-2xl p-3 sm:p-4 lg:w-72 short-land:w-64 shrink-0 overflow-y-auto max-h-48 sm:max-h-60 lg:max-h-none short-land:max-h-none">
           <h3 className="text-xs font-bold uppercase tracking-wider text-foreground/40 mb-3">
             Round Results
           </h3>

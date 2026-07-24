@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { LatLng } from "@/lib/types";
 import { MapContainer, TileLayer, Marker, useMapEvents } from "react-leaflet";
 import L from "leaflet";
+import { MAP_MAX_ZOOM, MAP_TILE_ATTRIBUTION, MAP_TILE_URL } from "@/lib/mapTiles";
 
 // Fix Leaflet default marker icon issue in Next.js
 const guessIcon = new L.Icon({
@@ -53,9 +54,9 @@ export default function GeoGuessMap({ onGuess, hasGuessed, disabled }: GeoGuessM
               zoom={2}
               className="w-full h-full"
               style={{ background: "#14142b" }}
-              attributionControl={false}
+              attributionControl
             >
-              <TileLayer url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" />
+              <TileLayer url={MAP_TILE_URL} attribution={MAP_TILE_ATTRIBUTION} maxZoom={MAP_MAX_ZOOM} />
               {!hasGuessed && !disabled && <ClickHandler onSelect={setSelected} />}
               {selected && <Marker position={[selected.lat, selected.lng]} icon={guessIcon} />}
             </MapContainer>
@@ -84,11 +85,9 @@ export default function GeoGuessMap({ onGuess, hasGuessed, disabled }: GeoGuessM
             zoom={2}
             className="w-full h-full"
             style={{ background: "#14142b" }}
-            attributionControl={false}
+            attributionControl
           >
-            <TileLayer
-              url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-            />
+            <TileLayer url={MAP_TILE_URL} attribution={MAP_TILE_ATTRIBUTION} maxZoom={MAP_MAX_ZOOM} />
             {!hasGuessed && !disabled && <ClickHandler onSelect={setSelected} />}
             {selected && <Marker position={[selected.lat, selected.lng]} icon={guessIcon} />}
           </MapContainer>
