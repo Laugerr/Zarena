@@ -28,6 +28,8 @@ import {
 /** How long a disconnected player keeps their seat (and score) before being removed */
 const RECONNECT_GRACE_MS = 30_000;
 const PICK_TIME = 15;
+/** How long a drawer who drops while picking has to come back before their turn is skipped */
+const PICK_GRACE_MS = 8_000;
 const ROUND_END_TIME = 5;
 const GEO_RESULTS_TIME = 8;
 
@@ -181,6 +183,10 @@ export class RoomServer extends Server {
       if (!this.hostId) this.hostId = conn.id;
       this.addToTurnOrder(conn.id);
       this.sendAll({ type: "player-joined", player: existing, hostId: this.hostId, rejoined: true });
+      // A drawer who refreshed while picking lost their word choices: send them again
+      if (this.phase === "picking" && conn.id === this.getCurrentDrawerId()) {
+        this.send(conn, { type: "pick-words", words: this.offeredWords });
+      }
       if (!wasConnected) console.log(`[${this.name}] Reconnected: ${name}`);
       return;
     }
@@ -215,10 +221,8 @@ export class RoomServer extends Server {
     if (target) this.reject(target, "kicked");
 
     const player = this.players.get(targetId);
-    if (player?.connected) {
-      player.connected = false;
-      this.onPlayerInactive(targetId);
-    }
+    if (player) player.connected = false;
+    this.onPlayerInactive(targetId, true);
     this.removePlayer(targetId);
   }
 
@@ -255,13 +259,13 @@ export class RoomServer extends Server {
     if (announce && this.hostId) this.sendAll({ type: "host-changed", hostId: this.hostId });
   }
 
-  /** Game consequences when a player stops playing (disconnect or kick) */
-  private onPlayerInactive(id: string) {
+  /** Game consequences when a player stops playing (`gone` = kicked, so they can't come back) */
+  private onPlayerInactive(id: string, gone = false) {
     const drawerId = this.getCurrentDrawerId();
 
     if (this.phase === "picking" && drawerId === id) {
-      this.clearGameTimers();
-      this.advanceTurn();
+      if (gone) this.skipPickingTurn();
+      else this.skipPickingTurnUnlessBack(id);
     } else if (this.phase === "drawing") {
       if (drawerId === id) this.endTurn();
       else this.checkAllGuessed();
@@ -273,6 +277,20 @@ export class RoomServer extends Server {
     if (this.connectedPlayers().length === 0 && this.isGameInProgress()) {
       this.resetRoom();
     }
+  }
+
+  private skipPickingTurn() {
+    this.clearGameTimers();
+    this.advanceTurn();
+  }
+
+  /** A refresh takes a second or two: only skip the drawer if they are still away after a short wait */
+  private skipPickingTurnUnlessBack(id: string) {
+    const words = this.offeredWords; // a new array every turn, so it identifies this one
+    this.later(() => {
+      if (this.phase !== "picking" || this.offeredWords !== words) return;
+      if (!this.players.get(id)?.connected) this.skipPickingTurn();
+    }, PICK_GRACE_MS);
   }
 
   private reject(conn: Connection, reason: "kicked" | "full") {
@@ -508,6 +526,11 @@ export class RoomServer extends Server {
     const words = this.offeredWords;
     this.startTimer(PICK_TIME, () => {
       if (this.phase !== "picking") return;
+      // Nobody there to draw it
+      if (!this.players.get(drawerId)?.connected) {
+        this.skipPickingTurn();
+        return;
+      }
       this.currentWord = words[0];
       this.hintString = this.generateHint(words[0]);
       this.startDrawingPhase();

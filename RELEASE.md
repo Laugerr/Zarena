@@ -194,6 +194,7 @@
 - [ ] 🔥 Bonus points for the first guess, guessing streaks and clear drawings
 - [ ] 🏅 Fun end-of-game titles — "Fastest guesser", "Picasso", "So close ×5"
 - [ ] 🔇 Mute toggle for sounds
+- [x] 🔄 A drawer who refreshes while picking a word keeps their turn
 - [ ] 🖼️ Lighter homepage images (`next/image` + WebP)
 
 ---
