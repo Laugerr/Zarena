@@ -11,7 +11,7 @@ import type {
   LatLng,
   LobbyView,
 } from "../src/lib/types";
-import { DEFAULT_SETTINGS } from "../src/lib/types";
+import { DEFAULT_SETTINGS, REACTIONS } from "../src/lib/types";
 import { WORDS_EN, WORD_CATEGORIES } from "../src/lib/words";
 import { generateRandomLocation } from "../src/lib/locations";
 import { judgeGuess } from "./guess";
@@ -43,6 +43,7 @@ export class RoomServer extends Server {
   readonly banned = new Set<string>();
   readonly graceTimers = new Map<string, ReturnType<typeof setTimeout>>();
   readonly chatLimiter = new RateLimiter(6, 3000);
+  readonly reactionLimiter = new RateLimiter(8, 3000);
   readonly actionLimiter = new RateLimiter(120, 1000);
 
   /** Lobby screen everyone sees; the host moves the whole room between hub and game lobbies */
@@ -139,6 +140,9 @@ export class RoomServer extends Server {
       case "kick":
         this.handleKick(sender, data.playerId);
         break;
+      case "react":
+        this.handleReact(sender, data.emoji);
+        break;
       case "undo-stroke":
         this.handleUndoStroke(sender);
         break;
@@ -229,6 +233,7 @@ export class RoomServer extends Server {
   private removePlayer(id: string) {
     this.clearGraceTimer(id);
     this.chatLimiter.forget(id);
+    this.reactionLimiter.forget(id);
     this.actionLimiter.forget(id);
     const player = this.players.get(id);
     if (!player) return;
@@ -492,6 +497,16 @@ export class RoomServer extends Server {
     }
 
     this.sendAll({ type: "chat-message", playerId: conn.id, playerName: player.name, text });
+  }
+
+  /** Emoji reactions while a drawing is on screen, sent to everyone including the sender */
+  private handleReact(conn: Connection, raw: unknown) {
+    if (this.phase !== "drawing" && this.phase !== "roundEnd") return;
+    const emoji = REACTIONS.find((r) => r === raw);
+    const player = this.players.get(conn.id);
+    if (!emoji || !player) return;
+    if (!this.reactionLimiter.allow(conn.id)) return;
+    this.sendAll({ type: "reaction", playerName: player.name, emoji });
   }
 
   /** End the turn once every connected guesser has the word */

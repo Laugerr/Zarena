@@ -14,6 +14,7 @@ import type {
   GeoLocation,
   LobbyView,
   Player,
+  Reaction,
   RoomSettings,
   ServerMessage,
   Stroke,
@@ -36,6 +37,7 @@ const MapLoading = () => (
 );
 const GeoGuessMap = dynamic(() => import("@/components/GeoGuessMap"), { ssr: false, loading: MapLoading });
 const GeoResults = dynamic(() => import("@/components/GeoResults"), { ssr: false, loading: MapLoading });
+import { FloatingReactions, ReactionBar, type FloatingReaction } from "@/components/Reactions";
 import DrawRoundEnd from "@/components/DrawRoundEnd";
 import DrawingGallery, { type GalleryItem } from "@/components/DrawingGallery";
 import { renderStrokesToImage } from "@/lib/canvas";
@@ -197,6 +199,8 @@ function RoomSession({ code, name }: { code: string; name: string }) {
   const [liveStroke, setLiveStroke] = useState<Stroke | null>(null);
   /** Every finished drawing of this game, shown at the end */
   const [gallery, setGallery] = useState<GalleryItem[]>([]);
+  const [reactions, setReactions] = useState<FloatingReaction[]>([]);
+  const reactionIdCounter = useRef(0);
   const strokesRef = useRef<Stroke[]>([]);
   const [revealedWord, setRevealedWord] = useState<string | null>(null);
   const [hasGeoGuessed, setHasGeoGuessed] = useState(false);
@@ -338,6 +342,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
           setGame(msg.game);
           setStrokes(msg.game.strokes);
           setLiveStroke(null);
+          setReactions([]);
           setRevealedWord(null);
           // Clear word choices when we move to drawing (drawer already picked)
           if (msg.game.phase === "drawing" || msg.game.phase === "lobby") {
@@ -484,6 +489,14 @@ function RoomSession({ code, name }: { code: string; name: string }) {
           setStrokes((prev) => prev.slice(0, -1));
           break;
 
+        case "reaction": {
+          const id = ++reactionIdCounter.current;
+          const x = 12 + ((id * 47) % 76); // scattered, and never twice in the same spot in a row
+          // Keep the newest ones only, so a busy room doesn't pile them up
+          setReactions((prev) => [...prev.slice(-19), { id, emoji: msg.emoji, name: msg.playerName, x }]);
+          break;
+        }
+
         case "so-close":
           setSoCloseFlash(true);
           setTimeout(() => setSoCloseFlash(false), 2000);
@@ -524,6 +537,9 @@ function RoomSession({ code, name }: { code: string; name: string }) {
   function send(msg: ClientMessage) {
     socket.send(JSON.stringify(msg));
   }
+
+  const react = (emoji: Reaction) => send({ type: "react", emoji });
+  const removeReaction = (id: number) => setReactions((prev) => prev.filter((r) => r.id !== id));
 
   /** Host only: move the whole room to the hub or a game lobby */
   function selectLobby(view: LobbyView) {
@@ -894,6 +910,9 @@ function RoomSession({ code, name }: { code: string; name: string }) {
         round={game.round}
         totalRounds={game.totalRounds}
         strokes={strokes}
+        reactions={reactions}
+        onReact={react}
+        onReactionDone={removeReaction}
       />
     );
   }
@@ -1013,7 +1032,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
           <Scoreboard players={players} currentDrawer={game.currentDrawer} myId={myId} />
         </div>
 
-        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden short-land:flex-row short-land:gap-1.5">
           {correctFlash && (
             <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex animate-slide-up justify-center">
               <div className="rounded-2xl border border-success bg-success/90 px-5 py-3 shadow-lg backdrop-blur-sm">
@@ -1040,6 +1059,8 @@ function RoomSession({ code, name }: { code: string; name: string }) {
             onLiveStroke={(stroke, start) => send({ type: "draw-live", stroke, start })}
             liveStroke={liveStroke}
           />
+          {!isDrawer && <ReactionBar onReact={react} className="self-center short-land:flex-col short-land:px-1" />}
+          <FloatingReactions items={reactions} onDone={removeReaction} />
         </div>
 
         {/* Chat beside the canvas: desktops, and phones held sideways */}

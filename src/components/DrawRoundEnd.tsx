@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import type { Player, Stroke } from "@/lib/types";
+import type { Player, Reaction, Stroke } from "@/lib/types";
 import { drawStroke } from "@/lib/canvas";
 import { getAvatar } from "@/lib/avatars";
+import { FloatingReactions, ReactionBar, type FloatingReaction } from "@/components/Reactions";
 
 type DrawRoundEndProps = {
   word: string;
@@ -15,6 +16,9 @@ type DrawRoundEndProps = {
   round: number;
   totalRounds: number;
   strokes: Stroke[];
+  reactions: FloatingReaction[];
+  onReact: (emoji: Reaction) => void;
+  onReactionDone: (id: number) => void;
 };
 
 /** Replays the drawing stroke by stroke, as a short timelapse */
@@ -89,6 +93,9 @@ export default function DrawRoundEnd({
   round,
   totalRounds,
   strokes,
+  reactions,
+  onReact,
+  onReactionDone,
 }: DrawRoundEndProps) {
   const sorted = [...players].sort((a, b) => b.score - a.score);
 
@@ -132,13 +139,17 @@ export default function DrawRoundEnd({
 
       {/* Drawing + results: stacked on phones, side by side when there is width to spare */}
       <div className="flex w-full max-w-sm flex-col items-center gap-4 sm:gap-6 lg:max-w-3xl lg:flex-row lg:items-start short-land:max-w-2xl short-land:flex-row short-land:items-start">
-      {/* Canvas preview */}
+      {/* Canvas preview + reactions */}
       {strokes.length > 0 && (
         <div
-          className="animate-slide-up w-full max-w-xs sm:max-w-sm lg:max-w-none lg:flex-1 short-land:max-w-none short-land:flex-1 aspect-[4/3] shrink-0 glass rounded-2xl overflow-hidden border border-surface-lighter/40"
+          className="animate-slide-up flex w-full max-w-xs shrink-0 flex-col items-center gap-2 sm:max-w-sm lg:max-w-none lg:flex-1 short-land:max-w-none short-land:flex-1"
           style={{ animationDelay: "120ms" }}
         >
-          <TimelapseCanvas strokes={strokes} />
+          <div className="relative aspect-[4/3] w-full glass rounded-2xl overflow-hidden border border-surface-lighter/40">
+            <TimelapseCanvas strokes={strokes} />
+            <FloatingReactions items={reactions} onDone={onReactionDone} />
+          </div>
+          <ReactionBar onReact={onReact} />
         </div>
       )}
 

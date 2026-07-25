@@ -187,10 +187,11 @@
 
 > Making every round feel alive.
 
-- [ ] ⚡ **Live drawing** — guessers see strokes as they're drawn
-- [ ] 🎞️ **Timelapse replay** of the drawing at round end
-- [ ] 🖼️ **End-of-game gallery** of every drawing, saveable as an image
-- [ ] 😂 **Emoji reactions** floating over the canvas + "Best drawing" votes
+- [x] ⚡ **Live drawing** — guessers see strokes as they're drawn
+- [x] 🎞️ **Timelapse replay** of the drawing at round end
+- [x] 🖼️ **End-of-game gallery** of every drawing, saveable as an image
+- [x] 😂 **Emoji reactions** — tap an emoji and it floats over the drawing for everyone
+- [ ] 🏆 **"Best drawing" votes** in the end-of-game gallery
 - [ ] 🔥 Bonus points for the first guess, guessing streaks and clear drawings
 - [ ] 🏅 Fun end-of-game titles — "Fastest guesser", "Picasso", "So close ×5"
 - [ ] 🔇 Mute toggle for sounds

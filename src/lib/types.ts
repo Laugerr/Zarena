@@ -48,6 +48,10 @@ export type Stroke = {
   fill?: boolean; // if true, flood-fill at points[0]
 };
 
+/** Emojis players can send while watching a drawing */
+export const REACTIONS = ["😂", "🔥", "👏", "😍", "🤔", "😱"] as const;
+export type Reaction = (typeof REACTIONS)[number];
+
 /** A lat/lng coordinate */
 export type LatLng = { lat: number; lng: number };
 
@@ -110,7 +114,8 @@ export type ClientMessage =
   | { type: "undo-stroke" }
   | { type: "select-game"; view: LobbyView }
   /** Stroke in progress: `start` begins a new one, otherwise the points are appended */
-  | { type: "draw-live"; stroke: Stroke; start: boolean };
+  | { type: "draw-live"; stroke: Stroke; start: boolean }
+  | { type: "react"; emoji: Reaction };
 
 /** Which lobby screen the room is on: the game hub or one game's lobby (chosen by the host) */
 export type LobbyView = "hub" | "draw" | "geo";
@@ -142,4 +147,5 @@ export type ServerMessage =
   | { type: "correct-guesser-chat"; playerName: string; text: string }
   | { type: "undo-stroke" }
   | { type: "so-close" }
-  | { type: "draw-live"; stroke: Stroke; start: boolean };
+  | { type: "draw-live"; stroke: Stroke; start: boolean }
+  | { type: "reaction"; playerName: string; emoji: Reaction };
