@@ -199,6 +199,8 @@ function RoomSession({ code, name }: { code: string; name: string }) {
   const [liveStroke, setLiveStroke] = useState<Stroke | null>(null);
   /** Every finished drawing of this game, shown at the end */
   const [gallery, setGallery] = useState<GalleryItem[]>([]);
+  /** The drawing I voted for as the best one */
+  const [myVote, setMyVote] = useState<number | null>(null);
   const [reactions, setReactions] = useState<FloatingReaction[]>([]);
   const reactionIdCounter = useRef(0);
   const strokesRef = useRef<Stroke[]>([]);
@@ -324,6 +326,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
           setGame(msg.game);
           setStrokes([]);
           setGallery([]);
+          setMyVote(null);
           setChatEntries([]);
           setRevealedWord(null);
           setHasGeoGuessed(false);
@@ -445,7 +448,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
             const drawerId = gameRef.current?.currentDrawer;
             const drawerName = playersRef.current.find((p) => p.id === drawerId)?.name ?? "Someone";
             const image = renderStrokesToImage(strokesRef.current);
-            if (image) setGallery((prev) => [...prev, { word: msg.word, drawerName, image }]);
+            if (image) setGallery((prev) => [...prev, { id: msg.drawingId, word: msg.word, drawerName, isMine: drawerId === playerId, image }]);
           }
           // Snapshot scores before updating so DrawRoundEnd can show gained points
           setPrevScores(Object.fromEntries(playersRef.current.map((p) => [p.id, p.score])));
@@ -496,6 +499,10 @@ function RoomSession({ code, name }: { code: string; name: string }) {
           setReactions((prev) => [...prev.slice(-19), { id, emoji: msg.emoji, name: msg.playerName, x }]);
           break;
         }
+
+        case "drawing-votes":
+          setGame((prev) => (prev ? { ...prev, drawingVotes: msg.votes } : null));
+          break;
 
         case "so-close":
           setSoCloseFlash(true);
@@ -786,7 +793,15 @@ function RoomSession({ code, name }: { code: string; name: string }) {
           </div>
         )}
 
-        <DrawingGallery items={gallery} />
+        <DrawingGallery
+          items={gallery}
+          votes={game.drawingVotes}
+          myVote={myVote}
+          onVote={(drawingId) => {
+            setMyVote(drawingId);
+            send({ type: "vote-drawing", drawingId });
+          }}
+        />
       </main>
       </>
     );

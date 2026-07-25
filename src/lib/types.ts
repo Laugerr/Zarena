@@ -82,6 +82,8 @@ export type GameState = {
   wordLength: number | null;
   hint: string | null;
   strokes: Stroke[];
+  /** "Best drawing" votes at the end of the game: drawing id → number of votes */
+  drawingVotes: Record<number, number>;
   // GeoGuess
   geoLocation: { lat: number; lng: number; heading: number } | null;
   geoGuesses: GeoGuessResult[];
@@ -115,7 +117,8 @@ export type ClientMessage =
   | { type: "select-game"; view: LobbyView }
   /** Stroke in progress: `start` begins a new one, otherwise the points are appended */
   | { type: "draw-live"; stroke: Stroke; start: boolean }
-  | { type: "react"; emoji: Reaction };
+  | { type: "react"; emoji: Reaction }
+  | { type: "vote-drawing"; drawingId: number };
 
 /** Which lobby screen the room is on: the game hub or one game's lobby (chosen by the host) */
 export type LobbyView = "hub" | "draw" | "geo";
@@ -139,7 +142,8 @@ export type ServerMessage =
   | { type: "correct-guess"; playerId: string; playerName: string }
   | { type: "chat-message"; playerId: string; playerName: string; text: string; hidden?: boolean }
   | { type: "hint-update"; hint: string }
-  | { type: "round-end"; word: string; scores: Record<string, number> }
+  /** `drawingId` is null when nothing was drawn */
+  | { type: "round-end"; word: string; drawingId: number | null; scores: Record<string, number> }
   | { type: "game-end"; scores: Record<string, number> }
   | { type: "geo-round-results"; results: GeoGuessResult[]; location: GeoLocation; scores: Record<string, number> }
   | { type: "player-guessed"; playerId: string }
@@ -148,4 +152,5 @@ export type ServerMessage =
   | { type: "undo-stroke" }
   | { type: "so-close" }
   | { type: "draw-live"; stroke: Stroke; start: boolean }
-  | { type: "reaction"; playerName: string; emoji: Reaction };
+  | { type: "reaction"; playerName: string; emoji: Reaction }
+  | { type: "drawing-votes"; votes: Record<number, number> };

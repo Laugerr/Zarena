@@ -63,6 +63,10 @@ export class RoomServer extends Server {
   readonly pendingTimeouts = new Set<ReturnType<typeof setTimeout>>();
   hintString: string | null = null;
   correctGuessers = new Set<string>();
+  /** Who drew each finished drawing of this game; a drawing's id is its position + 1 */
+  drawingArtists: string[] = [];
+  /** Voter → drawing id: one vote each, which can be moved */
+  readonly drawingVotes = new Map<string, number>();
 
   // GeoGuess state
   currentGeoLocation: GeoLocation | null = null;
@@ -142,6 +146,9 @@ export class RoomServer extends Server {
         break;
       case "react":
         this.handleReact(sender, data.emoji);
+        break;
+      case "vote-drawing":
+        this.handleVoteDrawing(sender, data.drawingId);
         break;
       case "undo-stroke":
         this.handleUndoStroke(sender);
@@ -383,6 +390,8 @@ export class RoomServer extends Server {
     this.strokes = [];
     this.hintString = null;
     this.correctGuessers.clear();
+    this.drawingArtists = [];
+    this.drawingVotes.clear();
     this.currentGeoLocation = null;
     this.geoGuesses.clear();
     this.geoHint = null;
@@ -509,6 +518,21 @@ export class RoomServer extends Server {
     this.sendAll({ type: "reaction", playerName: player.name, emoji });
   }
 
+  /** "Best drawing" vote, open while the end-of-game gallery is on screen */
+  private handleVoteDrawing(conn: Connection, drawingId: unknown) {
+    if (this.phase !== "gameEnd" || typeof drawingId !== "number") return;
+    const artist = this.drawingArtists[drawingId - 1];
+    if (!artist || artist === conn.id) return;
+    this.drawingVotes.set(conn.id, drawingId);
+    this.sendAll({ type: "drawing-votes", votes: this.countDrawingVotes() });
+  }
+
+  private countDrawingVotes(): Record<number, number> {
+    const counts: Record<number, number> = {};
+    for (const id of this.drawingVotes.values()) counts[id] = (counts[id] ?? 0) + 1;
+    return counts;
+  }
+
   /** End the turn once every connected guesser has the word */
   private checkAllGuessed() {
     if (this.phase !== "drawing") return;
@@ -565,7 +589,16 @@ export class RoomServer extends Server {
     this.clearGameTimers();
     this.phase = "roundEnd";
 
-    this.sendAll({ type: "round-end", word: this.currentWord ?? "???", scores: this.scoreMap() });
+    const drawerId = this.getCurrentDrawerId();
+    const hasDrawing = drawerId !== null && this.strokes.length > 0;
+    if (hasDrawing) this.drawingArtists.push(drawerId);
+
+    this.sendAll({
+      type: "round-end",
+      word: this.currentWord ?? "???",
+      drawingId: hasDrawing ? this.drawingArtists.length : null,
+      scores: this.scoreMap(),
+    });
 
     // Ticking timer (not a silent timeout) so clients can show a live countdown
     this.startTimer(ROUND_END_TIME, () => this.advanceTurn());
@@ -710,6 +743,7 @@ export class RoomServer extends Server {
       totalRounds: this.settings.rounds,
       scores: this.scoreMap(),
       strokes: this.strokes,
+      drawingVotes: this.countDrawingVotes(),
       geoLocation: this.currentGeoLocation
         ? { ...this.currentGeoLocation.position, heading: this.currentGeoLocation.heading }
         : null,
