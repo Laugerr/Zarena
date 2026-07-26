@@ -193,7 +193,7 @@
 - [x] 😂 **Emoji reactions** — tap an emoji and it floats over the drawing for everyone
 - [x] 🏆 **"Best drawing" votes** — one vote each in the end-of-game gallery, and never for your own
 - [x] 🔥 **Bonus points** — first guess, guessing streaks, and drawings everyone gets
-- [ ] 🏅 Fun end-of-game titles — "Fastest guesser", "Picasso", "So close ×5"
+- [x] 🏅 **End-of-game titles** — "Fastest guesser", "Picasso", "On fire", "So close ×5"
 - [ ] 🔇 Mute toggle for sounds
 - [x] 🔄 A drawer who refreshes while picking a word keeps their turn
 - [ ] 🖼️ Lighter homepage images (`next/image` + WebP)

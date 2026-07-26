@@ -60,6 +60,13 @@ export type TurnBonus = {
   streak?: number;
 };
 
+/** Fun end-of-game award; `value` is what earned it (seconds, words, near misses…) */
+export type PlayerTitle = {
+  playerId: string;
+  kind: "fastest" | "picasso" | "streak" | "close";
+  value: number;
+};
+
 /** A lat/lng coordinate */
 export type LatLng = { lat: number; lng: number };
 
@@ -92,6 +99,8 @@ export type GameState = {
   strokes: Stroke[];
   /** "Best drawing" votes at the end of the game: drawing id → number of votes */
   drawingVotes: Record<number, number>;
+  /** End-of-game awards */
+  titles: PlayerTitle[];
   // GeoGuess
   geoLocation: { lat: number; lng: number; heading: number } | null;
   geoGuesses: GeoGuessResult[];
@@ -152,7 +161,7 @@ export type ServerMessage =
   | { type: "hint-update"; hint: string }
   /** `drawingId` is null when nothing was drawn */
   | { type: "round-end"; word: string; drawingId: number | null; scores: Record<string, number>; bonuses: Record<string, TurnBonus[]> }
-  | { type: "game-end"; scores: Record<string, number> }
+  | { type: "game-end"; scores: Record<string, number>; titles: PlayerTitle[] }
   | { type: "geo-round-results"; results: GeoGuessResult[]; location: GeoLocation; scores: Record<string, number> }
   | { type: "player-guessed"; playerId: string }
   | { type: "geo-hint"; hint: string }

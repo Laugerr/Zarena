@@ -41,6 +41,7 @@ const GeoResults = dynamic(() => import("@/components/GeoResults"), { ssr: false
 import { FloatingReactions, ReactionBar, type FloatingReaction } from "@/components/Reactions";
 import DrawRoundEnd from "@/components/DrawRoundEnd";
 import DrawingGallery, { type GalleryItem } from "@/components/DrawingGallery";
+import { titleLabel } from "@/lib/titles";
 import { renderStrokesToImage } from "@/lib/canvas";
 
 function formatTimer(seconds: number): string {
@@ -474,7 +475,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
         }
 
         case "game-end":
-          setGame((prev) => (prev ? { ...prev, phase: "gameEnd" } : null));
+          setGame((prev) => (prev ? { ...prev, phase: "gameEnd", titles: msg.titles } : null));
           setPlayers((prev) =>
             prev.map((p) => ({
               ...p,
@@ -761,9 +762,16 @@ function RoomSession({ code, name }: { code: string; name: string }) {
                   : "glass"
               }`}
             >
-              <span className="flex items-center gap-3">
+              <span className="flex min-w-0 items-center gap-3">
                 <span className="text-2xl">{i === 0 ? "👑" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}.`}</span>
-                <span className={`font-bold ${i === 0 ? "text-lg" : ""}`}>{p.name}</span>
+                <span className="min-w-0">
+                  <span className={`block truncate font-bold ${i === 0 ? "text-lg" : ""}`}>{p.name}</span>
+                  {game.titles?.filter((t) => t.playerId === p.id).map((t) => (
+                    <span key={t.kind} className="block truncate text-[11px] font-bold text-warning">
+                      {titleLabel(t)}
+                    </span>
+                  ))}
+                </span>
               </span>
               <span className={`font-mono font-black ${
                 i === 0 ? "text-xl text-accent-light" : "text-foreground/60"

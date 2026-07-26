@@ -11,6 +11,7 @@ import type {
   LatLng,
   LobbyView,
   TurnBonus,
+  PlayerTitle,
 } from "../src/lib/types";
 import { DEFAULT_SETTINGS, REACTIONS } from "../src/lib/types";
 import { WORDS_EN, WORD_CATEGORIES } from "../src/lib/words";
@@ -40,6 +41,16 @@ const CLEAR_DRAWING_BONUS = 25;
 const STREAK_STEP = 10;
 const STREAK_MAX_BONUS = 50;
 const GEO_RESULTS_TIME = 8;
+
+/** What a player did during a Draw & Guess game, for the end-of-game titles */
+type PlayerStats = {
+  /** Seconds of their fastest correct guess */
+  fastest: number;
+  bestStreak: number;
+  nearMisses: number;
+  /** Correct guesses made on their drawings */
+  guessedDrawings: number;
+};
 
 /** One Durable Object per room: all game state lives in memory while players are connected */
 export class RoomServer extends Server {
@@ -75,6 +86,9 @@ export class RoomServer extends Server {
   readonly streaks = new Map<string, number>();
   /** Bonus points earned in the current turn, per player */
   turnBonuses: Record<string, TurnBonus[]> = {};
+  readonly stats = new Map<string, PlayerStats>();
+  titles: PlayerTitle[] = [];
+  drawingStartedAt = 0;
   /** Who drew each finished drawing of this game; a drawing's id is its position + 1 */
   drawingArtists: string[] = [];
   /** Voter → drawing id: one vote each, which can be moved */
@@ -254,6 +268,7 @@ export class RoomServer extends Server {
     this.chatLimiter.forget(id);
     this.reactionLimiter.forget(id);
     this.streaks.delete(id);
+    this.stats.delete(id);
     this.actionLimiter.forget(id);
     const player = this.players.get(id);
     if (!player) return;
@@ -404,6 +419,8 @@ export class RoomServer extends Server {
     this.hintString = null;
     this.correctGuessers.clear();
     this.streaks.clear();
+    this.stats.clear();
+    this.titles = [];
     this.turnBonuses = {};
     this.drawingArtists = [];
     this.drawingVotes.clear();
@@ -493,17 +510,54 @@ export class RoomServer extends Server {
 
       // Drawer gets points too
       const drawer = drawerId ? this.players.get(drawerId) : undefined;
-      if (drawer) drawer.score += 25;
+      if (drawer) {
+        drawer.score += 25;
+        this.statsOf(drawer.id).guessedDrawings++;
+      }
+
+      const stats = this.statsOf(conn.id);
+      const seconds = Math.round((Date.now() - this.drawingStartedAt) / 100) / 10;
+      stats.fastest = Math.min(stats.fastest, seconds);
+      stats.bestStreak = Math.max(stats.bestStreak, this.streaks.get(conn.id) ?? 0);
 
       this.sendAll({ type: "correct-guess", playerId: conn.id, playerName: player.name, points, bonuses });
       this.checkAllGuessed();
     } else if (verdict === "close") {
+      this.statsOf(conn.id).nearMisses++;
       // Near misses would leak the answer: only the guesser sees their own message
       this.send(conn, { type: "chat-message", playerId: conn.id, playerName: player.name, text, hidden: true });
       this.send(conn, { type: "so-close" });
     } else {
       this.sendAll({ type: "chat-message", playerId: conn.id, playerName: player.name, text });
     }
+  }
+
+  private statsOf(id: string): PlayerStats {
+    let stats = this.stats.get(id);
+    if (!stats) {
+      stats = { fastest: Infinity, bestStreak: 0, nearMisses: 0, guessedDrawings: 0 };
+      this.stats.set(id, stats);
+    }
+    return stats;
+  }
+
+  /** One winner per title; nobody gets a title they did nothing for */
+  private awardTitles(): PlayerTitle[] {
+    const titles: PlayerTitle[] = [];
+    const award = (kind: PlayerTitle["kind"], min: number, valueOf: (s: PlayerStats) => number, lowest = false) => {
+      let best: PlayerTitle | null = null;
+      for (const [playerId, stats] of this.stats) {
+        const value = valueOf(stats);
+        if (!Number.isFinite(value) || value < min) continue;
+        if (!best || (lowest ? value < best.value : value > best.value)) best = { playerId, kind, value };
+      }
+      if (best) titles.push(best);
+    };
+    award("fastest", 0, (s) => s.fastest, true);
+    award("picasso", 1, (s) => s.guessedDrawings);
+    award("streak", 3, (s) => s.bestStreak);
+    award("close", 2, (s) => s.nearMisses);
+    return titles;
   }
 
   private guessBonuses(id: string, isFirst: boolean): TurnBonus[] {
@@ -620,6 +674,7 @@ export class RoomServer extends Server {
 
   private startDrawingPhase() {
     this.phase = "drawing";
+    this.drawingStartedAt = Date.now();
     this.broadcastPhaseChange();
     this.startTimer(this.settings.drawTime, () => {
       // Time's up: whoever missed the word loses their streak (a drawer leaving early doesn't cost it)
@@ -679,7 +734,8 @@ export class RoomServer extends Server {
   private endGame() {
     this.clearGameTimers();
     this.phase = "gameEnd";
-    this.sendAll({ type: "game-end", scores: this.scoreMap() });
+    this.titles = this.awardTitles();
+    this.sendAll({ type: "game-end", scores: this.scoreMap(), titles: this.titles });
   }
 
   // ─── GeoGuess ────────────────────────────────────────────────────────────
@@ -793,6 +849,7 @@ export class RoomServer extends Server {
       scores: this.scoreMap(),
       strokes: this.strokes,
       drawingVotes: this.countDrawingVotes(),
+      titles: this.titles,
       geoLocation: this.currentGeoLocation
         ? { ...this.currentGeoLocation.position, heading: this.currentGeoLocation.heading }
         : null,
