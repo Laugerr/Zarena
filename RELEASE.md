@@ -194,7 +194,7 @@
 - [x] 🏆 **"Best drawing" votes** — one vote each in the end-of-game gallery, and never for your own
 - [x] 🔥 **Bonus points** — first guess, guessing streaks, and drawings everyone gets
 - [x] 🏅 **End-of-game titles** — "Fastest guesser", "Picasso", "On fire", "So close ×5"
-- [ ] 🔇 Mute toggle for sounds
+- [x] 🔇 **Mute toggle** for sounds, remembered on your device
 - [x] 🔄 A drawer who refreshes while picking a word keeps their turn
 - [ ] 🖼️ Lighter homepage images (`next/image` + WebP)
 

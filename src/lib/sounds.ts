@@ -2,6 +2,38 @@
 
 let ctx: AudioContext | null = null;
 
+// ─── Mute (remembered on this device) ───────────────────────────────────────
+
+const MUTE_KEY = "zarena-muted";
+const muteListeners = new Set<() => void>();
+let muted: boolean | null = null; // null = not read from storage yet
+
+export function isMuted(): boolean {
+  if (muted === null) {
+    try {
+      muted = localStorage.getItem(MUTE_KEY) === "1";
+    } catch {
+      muted = false; // storage blocked: sounds stay on
+    }
+  }
+  return muted;
+}
+
+export function setMuted(value: boolean) {
+  muted = value;
+  try {
+    localStorage.setItem(MUTE_KEY, value ? "1" : "0");
+  } catch {}
+  muteListeners.forEach((notify) => notify());
+}
+
+export function subscribeMuted(listener: () => void) {
+  muteListeners.add(listener);
+  return () => {
+    muteListeners.delete(listener);
+  };
+}
+
 function getCtx(): AudioContext | null {
   if (typeof window === "undefined") return null;
   try {
@@ -19,6 +51,7 @@ function tone(
   vol = 0.22,
   delay = 0
 ) {
+  if (isMuted()) return;
   const ac = getCtx();
   if (!ac) return;
   try {

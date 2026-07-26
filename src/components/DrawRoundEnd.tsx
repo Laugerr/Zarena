@@ -6,6 +6,7 @@ import type { Player, Reaction, Stroke, TurnBonus } from "@/lib/types";
 import { drawStroke } from "@/lib/canvas";
 import { getAvatar } from "@/lib/avatars";
 import { bonusLabel } from "@/lib/bonuses";
+import MuteButton from "@/components/MuteButton";
 import { FloatingReactions, ReactionBar, type FloatingReaction } from "@/components/Reactions";
 
 type DrawRoundEndProps = {
@@ -120,6 +121,7 @@ export default function DrawRoundEnd({
       >
         ← Home
       </Link>
+      <MuteButton className="absolute top-3 right-3 z-10" />
 
       {/* Title */}
       <div className="text-center animate-slide-up">

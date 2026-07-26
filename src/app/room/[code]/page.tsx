@@ -27,6 +27,7 @@ import DrawLobby from "@/components/DrawLobby";
 import GeoLobby from "@/components/GeoLobby";
 import Canvas from "@/components/Canvas";
 import ChatBox, { type ChatEntry } from "@/components/ChatBox";
+import MuteButton from "@/components/MuteButton";
 import WordPicker from "@/components/WordPicker";
 import Scoreboard, { ScoreStrip } from "@/components/Scoreboard";
 import GeoStreetView from "@/components/GeoStreetView";
@@ -691,6 +692,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
         <Link href="/" className="absolute top-3 left-3 rounded-xl bg-surface-light/70 border border-surface-lighter/40 px-3 py-1.5 text-xs font-bold text-foreground/40 hover:text-foreground/70 hover:bg-surface-lighter transition-all">
           ← Home
         </Link>
+        <MuteButton className="absolute top-3 right-3 z-10" />
         <WordPicker
           words={wordChoices}
           onPick={(word) => send({ type: "pick-word", word })}
@@ -708,6 +710,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
         <Link href="/" className="absolute top-3 left-3 rounded-xl bg-surface-light/70 border border-surface-lighter/40 px-3 py-1.5 text-xs font-bold text-foreground/40 hover:text-foreground/70 hover:bg-surface-lighter transition-all">
           ← Home
         </Link>
+        <MuteButton className="absolute top-3 right-3 z-10" />
         <div className="relative">
           <div className="animate-float text-5xl sm:text-7xl">🎨</div>
           <div className="absolute -top-2 -right-2 animate-spin-slow text-2xl">✨</div>
@@ -737,6 +740,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
         <Link href="/" className="absolute top-3 left-3 rounded-xl bg-surface-light/70 border border-surface-lighter/40 px-3 py-1.5 text-xs font-bold text-foreground/40 hover:text-foreground/70 hover:bg-surface-lighter transition-all">
           ← Home
         </Link>
+        <MuteButton className="absolute top-3 right-3 z-10" />
         {/* Trophy animation */}
         <div className="relative animate-slide-up">
           <div className="text-5xl sm:text-7xl animate-float">🏆</div>
@@ -856,6 +860,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
                   ✕
                 </button>
               )}
+              <MuteButton />
               <span className="rounded-xl bg-accent/20 px-2 sm:px-3 py-1 text-xs font-black text-accent-light">
                 {game.round}/{game.totalRounds}
               </span>
@@ -986,6 +991,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
               ✕
             </button>
           )}
+          <MuteButton />
           <span className="whitespace-nowrap rounded-xl bg-accent/20 px-2 py-1 text-xs font-black text-accent-light">
             {game.round}/{game.totalRounds}
           </span>
