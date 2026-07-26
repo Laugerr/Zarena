@@ -10,6 +10,7 @@ import type {
   GeoGuessResult,
   LatLng,
   LobbyView,
+  TurnBonus,
 } from "../src/lib/types";
 import { DEFAULT_SETTINGS, REACTIONS } from "../src/lib/types";
 import { WORDS_EN, WORD_CATEGORIES } from "../src/lib/words";
@@ -31,6 +32,13 @@ const PICK_TIME = 15;
 /** How long a drawer who drops while picking has to come back before their turn is skipped */
 const PICK_GRACE_MS = 8_000;
 const ROUND_END_TIME = 5;
+
+// Draw & Guess bonus points
+const FIRST_GUESS_BONUS = 25;
+const CLEAR_DRAWING_BONUS = 25;
+/** From the 2nd word in a row: +10, +20, +30… up to the maximum */
+const STREAK_STEP = 10;
+const STREAK_MAX_BONUS = 50;
 const GEO_RESULTS_TIME = 8;
 
 /** One Durable Object per room: all game state lives in memory while players are connected */
@@ -63,6 +71,10 @@ export class RoomServer extends Server {
   readonly pendingTimeouts = new Set<ReturnType<typeof setTimeout>>();
   hintString: string | null = null;
   correctGuessers = new Set<string>();
+  /** Words guessed in a row, per player (their own drawing turns don't break it) */
+  readonly streaks = new Map<string, number>();
+  /** Bonus points earned in the current turn, per player */
+  turnBonuses: Record<string, TurnBonus[]> = {};
   /** Who drew each finished drawing of this game; a drawing's id is its position + 1 */
   drawingArtists: string[] = [];
   /** Voter → drawing id: one vote each, which can be moved */
@@ -241,6 +253,7 @@ export class RoomServer extends Server {
     this.clearGraceTimer(id);
     this.chatLimiter.forget(id);
     this.reactionLimiter.forget(id);
+    this.streaks.delete(id);
     this.actionLimiter.forget(id);
     const player = this.players.get(id);
     if (!player) return;
@@ -390,6 +403,8 @@ export class RoomServer extends Server {
     this.strokes = [];
     this.hintString = null;
     this.correctGuessers.clear();
+    this.streaks.clear();
+    this.turnBonuses = {};
     this.drawingArtists = [];
     this.drawingVotes.clear();
     this.currentGeoLocation = null;
@@ -465,18 +480,22 @@ export class RoomServer extends Server {
     const verdict = judgeGuess(text, this.currentWord ?? "");
 
     if (verdict === "correct") {
+      const isFirst = this.correctGuessers.size === 0;
       this.correctGuessers.add(conn.id);
       player.hasGuessedCorrectly = true;
 
       // Score: based on time remaining
       const timeBonus = Math.round((this.timeLeft / this.settings.drawTime) * 100);
-      player.score += 50 + timeBonus;
+      const bonuses = this.guessBonuses(conn.id, isFirst);
+      const points = 50 + timeBonus + bonuses.reduce((sum, b) => sum + b.points, 0);
+      player.score += points;
+      if (bonuses.length > 0) this.turnBonuses[conn.id] = bonuses;
 
       // Drawer gets points too
       const drawer = drawerId ? this.players.get(drawerId) : undefined;
       if (drawer) drawer.score += 25;
 
-      this.sendAll({ type: "correct-guess", playerId: conn.id, playerName: player.name });
+      this.sendAll({ type: "correct-guess", playerId: conn.id, playerName: player.name, points, bonuses });
       this.checkAllGuessed();
     } else if (verdict === "close") {
       // Near misses would leak the answer: only the guesser sees their own message
@@ -485,6 +504,20 @@ export class RoomServer extends Server {
     } else {
       this.sendAll({ type: "chat-message", playerId: conn.id, playerName: player.name, text });
     }
+  }
+
+  private guessBonuses(id: string, isFirst: boolean): TurnBonus[] {
+    const bonuses: TurnBonus[] = [];
+    // Being first only means something when there is someone to beat
+    const guessers = this.connectedPlayers().filter((p) => p.id !== this.getCurrentDrawerId());
+    if (isFirst && guessers.length > 1) bonuses.push({ kind: "first", points: FIRST_GUESS_BONUS });
+
+    const streak = (this.streaks.get(id) ?? 0) + 1;
+    this.streaks.set(id, streak);
+    if (streak >= 2) {
+      bonuses.push({ kind: "streak", points: Math.min(STREAK_MAX_BONUS, (streak - 1) * STREAK_STEP), streak });
+    }
+    return bonuses;
   }
 
   private handleChat(conn: Connection, rawText: unknown) {
@@ -538,7 +571,15 @@ export class RoomServer extends Server {
     if (this.phase !== "drawing") return;
     const drawerId = this.getCurrentDrawerId();
     const guessers = this.connectedPlayers().filter((p) => p.id !== drawerId);
-    if (guessers.every((p) => this.correctGuessers.has(p.id))) this.endTurn();
+    if (!guessers.every((p) => this.correctGuessers.has(p.id))) return;
+
+    // Everyone got it: the drawing was clear (again, only with more than one guesser)
+    const drawer = drawerId ? this.players.get(drawerId) : undefined;
+    if (drawer && this.correctGuessers.size > 1) {
+      drawer.score += CLEAR_DRAWING_BONUS;
+      this.turnBonuses[drawer.id] = [{ kind: "clear", points: CLEAR_DRAWING_BONUS }];
+    }
+    this.endTurn();
   }
 
   private startPickingPhase() {
@@ -547,6 +588,7 @@ export class RoomServer extends Server {
     this.currentWord = null;
     this.hintString = null;
     this.correctGuessers.clear();
+    this.turnBonuses = {};
     for (const player of this.players.values()) player.hasGuessedCorrectly = false;
 
     const drawerId = this.getCurrentDrawerId();
@@ -579,7 +621,13 @@ export class RoomServer extends Server {
   private startDrawingPhase() {
     this.phase = "drawing";
     this.broadcastPhaseChange();
-    this.startTimer(this.settings.drawTime, () => this.endTurn());
+    this.startTimer(this.settings.drawTime, () => {
+      // Time's up: whoever missed the word loses their streak (a drawer leaving early doesn't cost it)
+      for (const id of this.players.keys()) {
+        if (id !== this.getCurrentDrawerId() && !this.correctGuessers.has(id)) this.streaks.delete(id);
+      }
+      this.endTurn();
+    });
     if (this.settings.hints > 0 && this.currentWord) this.scheduleHints();
   }
 
@@ -598,6 +646,7 @@ export class RoomServer extends Server {
       word: this.currentWord ?? "???",
       drawingId: hasDrawing ? this.drawingArtists.length : null,
       scores: this.scoreMap(),
+      bonuses: this.turnBonuses,
     });
 
     // Ticking timer (not a silent timeout) so clients can show a live countdown

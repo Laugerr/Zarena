@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { TurnBonus } from "@/lib/types";
+import { bonusLabel } from "@/lib/bonuses";
 
 type ChatEntry = {
   id: string;
   type: "guess" | "hidden" | "correct" | "system" | "whisper";
   playerName?: string;
   text: string;
+  bonuses?: TurnBonus[];
 };
 
 type ChatBoxProps = {
@@ -72,6 +75,11 @@ export default function ChatBox({
                   <p className="text-xs font-black text-success">
                     🎉 {entry.playerName} got it!
                   </p>
+                  {entry.bonuses && entry.bonuses.length > 0 && (
+                    <p className="mt-0.5 text-[10px] font-bold text-warning">
+                      {entry.bonuses.map(bonusLabel).join(" · ")}
+                    </p>
+                  )}
                 </div>
               )}
               {entry.type === "system" && (

@@ -52,6 +52,14 @@ export type Stroke = {
 export const REACTIONS = ["😂", "🔥", "👏", "😍", "🤔", "😱"] as const;
 export type Reaction = (typeof REACTIONS)[number];
 
+/** Extra points earned in one Draw & Guess turn */
+export type TurnBonus = {
+  kind: "first" | "streak" | "clear";
+  points: number;
+  /** "streak" only: how many words in a row */
+  streak?: number;
+};
+
 /** A lat/lng coordinate */
 export type LatLng = { lat: number; lng: number };
 
@@ -139,11 +147,11 @@ export type ServerMessage =
   | { type: "timer-tick"; timeLeft: number }
   | { type: "draw-stroke"; stroke: Stroke }
   | { type: "clear-canvas" }
-  | { type: "correct-guess"; playerId: string; playerName: string }
+  | { type: "correct-guess"; playerId: string; playerName: string; points: number; bonuses: TurnBonus[] }
   | { type: "chat-message"; playerId: string; playerName: string; text: string; hidden?: boolean }
   | { type: "hint-update"; hint: string }
   /** `drawingId` is null when nothing was drawn */
-  | { type: "round-end"; word: string; drawingId: number | null; scores: Record<string, number> }
+  | { type: "round-end"; word: string; drawingId: number | null; scores: Record<string, number>; bonuses: Record<string, TurnBonus[]> }
   | { type: "game-end"; scores: Record<string, number> }
   | { type: "geo-round-results"; results: GeoGuessResult[]; location: GeoLocation; scores: Record<string, number> }
   | { type: "player-guessed"; playerId: string }

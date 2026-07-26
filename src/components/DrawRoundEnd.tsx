@@ -2,15 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import type { Player, Reaction, Stroke } from "@/lib/types";
+import type { Player, Reaction, Stroke, TurnBonus } from "@/lib/types";
 import { drawStroke } from "@/lib/canvas";
 import { getAvatar } from "@/lib/avatars";
+import { bonusLabel } from "@/lib/bonuses";
 import { FloatingReactions, ReactionBar, type FloatingReaction } from "@/components/Reactions";
 
 type DrawRoundEndProps = {
   word: string;
   players: Player[];
   prevScores: Record<string, number>;
+  bonuses: Record<string, TurnBonus[]>;
   myId: string;
   countdown: number;
   round: number;
@@ -88,6 +90,7 @@ export default function DrawRoundEnd({
   word,
   players,
   prevScores,
+  bonuses,
   myId,
   countdown,
   round,
@@ -181,7 +184,14 @@ export default function DrawRoundEnd({
               <span className="text-lg shrink-0">{getAvatar(p.id)}</span>
 
               {/* Name */}
-              <span className="flex-1 font-bold truncate text-sm">{p.name}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-bold">{p.name}</span>
+                {bonuses[p.id]?.map((b) => (
+                  <span key={b.kind} className="block truncate text-[10px] font-bold text-warning">
+                    {bonusLabel(b)}
+                  </span>
+                ))}
+              </span>
 
               {/* Points gained */}
               {pointsGained > 0 && (

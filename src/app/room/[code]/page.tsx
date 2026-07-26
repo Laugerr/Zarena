@@ -18,6 +18,7 @@ import type {
   RoomSettings,
   ServerMessage,
   Stroke,
+  TurnBonus,
 } from "@/lib/types";
 import { playCorrect, playRoundEnd, playGameEnd, playStart, playTick, playHint } from "@/lib/sounds";
 import Confetti from "@/components/Confetti";
@@ -213,7 +214,9 @@ function RoomSession({ code, name }: { code: string; name: string }) {
   const [prevScores, setPrevScores] = useState<Record<string, number>>({});
   const [isConnected, setIsConnected] = useState(true);
   const [showConfetti, setShowConfetti] = useState(false);
-  const [correctFlash, setCorrectFlash] = useState(false);
+  /** Points of my correct guess, while its banner is showing */
+  const [correctFlash, setCorrectFlash] = useState<number | null>(null);
+  const [turnBonuses, setTurnBonuses] = useState<Record<string, TurnBonus[]>>({});
   const [soCloseFlash, setSoCloseFlash] = useState(false);
   const [newlyRevealedHint, setNewlyRevealedHint] = useState<Set<number>>(new Set());
   const prevHintRef = useRef<string | null>(null);
@@ -409,11 +412,11 @@ function RoomSession({ code, name }: { code: string; name: string }) {
             }
             return updated;
           });
-          addChatEntry({ type: "correct", playerName: msg.playerName, text: "" });
+          addChatEntry({ type: "correct", playerName: msg.playerName, text: "", bonuses: msg.bonuses });
           playCorrect();
           if (msg.playerId === socket.id) {
-            setCorrectFlash(true);
-            setTimeout(() => setCorrectFlash(false), 2500);
+            setCorrectFlash(msg.points);
+            setTimeout(() => setCorrectFlash(null), 2500);
           }
           break;
 
@@ -452,6 +455,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
           }
           // Snapshot scores before updating so DrawRoundEnd can show gained points
           setPrevScores(Object.fromEntries(playersRef.current.map((p) => [p.id, p.score])));
+          setTurnBonuses(msg.bonuses);
           setRevealedWord(msg.word);
           setGame((prev) => (prev ? { ...prev, phase: "roundEnd" } : null));
           setPlayers((prev) =>
@@ -920,6 +924,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
         word={revealedWord}
         players={players}
         prevScores={prevScores}
+        bonuses={turnBonuses}
         myId={myId}
         countdown={game.timeLeft}
         round={game.round}
@@ -1048,10 +1053,10 @@ function RoomSession({ code, name }: { code: string; name: string }) {
         </div>
 
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden short-land:flex-row short-land:gap-1.5">
-          {correctFlash && (
+          {correctFlash !== null && (
             <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex animate-slide-up justify-center">
               <div className="rounded-2xl border border-success bg-success/90 px-5 py-3 shadow-lg backdrop-blur-sm">
-                <p className="text-sm font-black text-white">🎉 You got it!</p>
+                <p className="text-sm font-black text-white">🎉 You got it! +{correctFlash}</p>
               </div>
             </div>
           )}
