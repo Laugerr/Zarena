@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type React from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { generateRoomCode, isValidRoomCode } from "@/lib/room-code";
 import { generateName } from "@/lib/names";
@@ -15,7 +16,7 @@ function sprite(col: number, row: number, size: number): React.CSSProperties {
   const x = col === 0 ? "0%" : col === 1 ? "33.33%" : col === 2 ? "66.67%" : "100%";
   const y = row === 0 ? "0%" : "100%";
   return {
-    backgroundImage: "url('/ui-assets/sprites.png')",
+    backgroundImage: "url('/ui-assets/sprites.webp')",
     backgroundSize: "400% 200%",
     backgroundRepeat: "no-repeat",
     backgroundPosition: `${x} ${y}`,
@@ -261,8 +262,7 @@ export default function HomePage() {
         style={{ background: "rgba(7,4,15,0.85)", backdropFilter: "blur(20px)" }}>
 
         {/* logo */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo-light.png" alt="Zarena" className="h-12 w-auto shrink-0 select-none" />
+        <Image src="/logo-light.webp" alt="Zarena" width={848} height={255} sizes="160px" loading="eager" className="h-12 w-auto shrink-0 select-none" />
 
         {/* desktop pill nav */}
         <div className="hidden md:flex items-center gap-0.5 rounded-full border border-white/[0.07] px-1.5 py-1"
@@ -384,8 +384,7 @@ export default function HomePage() {
           {/* Wolf — 50% larger, starts at top, body extends below and gets clipped */}
           <div className="absolute top-0 left-1/2 -translate-x-1/2 pointer-events-none select-none"
             style={{ width: "clamp(420px, 129vw, 540px)" }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/ui-assets/mascot-wolf.png" alt="" aria-hidden
+            <Image src="/ui-assets/mascot-wolf.webp" alt="" aria-hidden width={1536} height={1024} sizes="540px"
               className="w-full h-auto animate-float"
               style={{ filter: "drop-shadow(0 0 60px rgba(124,58,237,0.72)) drop-shadow(0 12px 35px rgba(0,0,0,0.55))",
                 transform: "rotate(-2deg)", opacity: 0.93 }} />
@@ -457,8 +456,7 @@ export default function HomePage() {
             style={{ width: "clamp(220px, 40vw, 700px)" }}>
             <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full"
               style={{ background: "radial-gradient(circle, rgba(124,58,237,0.50) 0%, transparent 70%)", filter: "blur(50px)" }} />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/ui-assets/mascot-wolf.png" alt="" aria-hidden
+            <Image src="/ui-assets/mascot-wolf.webp" alt="" aria-hidden width={1536} height={1024} sizes="(min-width: 1750px) 700px, 40vw"
               className="relative w-full h-auto animate-float"
               style={{ filter: "drop-shadow(0 0 50px rgba(124,58,237,0.55)) drop-shadow(0 20px 40px rgba(0,0,0,0.6))", transform: "rotate(-2deg)", transformOrigin: "bottom center" }} />
           </div>
@@ -580,8 +578,7 @@ export default function HomePage() {
         style={{ width: "clamp(160px, 25vw, 405px)" }}>
         <div className="absolute bottom-0 right-0 w-full h-full rounded-full"
           style={{ background: "radial-gradient(circle at 50% 80%, rgba(139,92,246,0.35) 0%, transparent 70%)", filter: "blur(20px)", transform: "scale(1.4)" }} />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/ui-assets/mascot-crown.png" alt="" aria-hidden
+        <Image src="/ui-assets/mascot-crown.webp" alt="" aria-hidden width={1536} height={1024} sizes="(min-width: 1620px) 405px, 25vw"
           className="relative w-full h-auto object-contain animate-float"
           style={{ animationDelay: "0.5s", filter: "drop-shadow(0 0 30px rgba(139,92,246,0.5))", mixBlendMode: "multiply" }} />
       </div>

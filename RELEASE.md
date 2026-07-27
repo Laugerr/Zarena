@@ -196,7 +196,7 @@
 - [x] 🏅 **End-of-game titles** — "Fastest guesser", "Picasso", "On fire", "So close ×5"
 - [x] 🔇 **Mute toggle** for sounds, remembered on your device
 - [x] 🔄 A drawer who refreshes while picking a word keeps their turn
-- [ ] 🖼️ Lighter homepage images (`next/image` + WebP)
+- [x] 🪶 **Lighter homepage** — images served as WebP at the size each screen needs
 
 ---
 

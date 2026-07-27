@@ -74,7 +74,7 @@ export const metadata: Metadata = {
       {
         url: "/icon.png",
         type: "image/png",
-        sizes: "1024x1024",
+        sizes: "512x512",
       },
     ],
     apple: [
