@@ -183,9 +183,11 @@
 
 ---
 
-## ✨ v1.5 — Feel & Fun 🚧
+## ✨ v1.5 — Feel & Fun ✅
 
 > Making every round feel alive.
+
+### 🎨 Draw & Guess
 
 - [x] ⚡ **Live drawing** — guessers see strokes as they're drawn
 - [x] 🎞️ **Timelapse replay** of the drawing at round end
@@ -194,9 +196,17 @@
 - [x] 🏆 **"Best drawing" votes** — one vote each in the end-of-game gallery, and never for your own
 - [x] 🔥 **Bonus points** — first guess, guessing streaks, and drawings everyone gets
 - [x] 🏅 **End-of-game titles** — "Fastest guesser", "Picasso", "On fire", "So close ×5"
-- [x] 🔇 **Mute toggle** for sounds, remembered on your device
 - [x] 🔄 A drawer who refreshes while picking a word keeps their turn
+
+### 📱 Every Screen
+
+- [x] 📐 **Responsive layout** — every game screen fits phones, tablets and desktops, upright or sideways
+- [x] 🔇 **Mute toggle** for sounds, remembered on your device
 - [x] 🪶 **Lighter homepage** — images served as WebP at the size each screen needs
+
+### 🌍 GeoGuess
+
+- [x] 🗺️ Guess and results maps moved to Esri dark tiles, after the old ones started asking for an API key
 
 ---
 
