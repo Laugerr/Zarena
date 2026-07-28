@@ -15,7 +15,7 @@ import type {
 } from "../src/lib/types";
 import { DEFAULT_SETTINGS, REACTIONS } from "../src/lib/types";
 import { WORDS_EN, WORD_CATEGORIES } from "../src/lib/words";
-import { generateRandomLocation } from "../src/lib/locations";
+import { generateRandomLocation, locationHints } from "../src/lib/locations";
 import { judgeGuess } from "./guess";
 import {
   LIMITS,
@@ -771,16 +771,16 @@ export class RoomServer extends Server {
     this.broadcastPhaseChange();
     this.startTimer(this.settings.geoTime, () => this.endGeoRound());
 
-    // Progressive hints: continent at 33% elapsed, country at 66% elapsed
+    // Progressive hints at 33% and 66% of the time
     const geoTime = this.settings.geoTime;
-    const country = location.name.includes(",") ? location.name.split(",").pop()!.trim() : null;
+    const [firstHint, secondHint] = locationHints(location);
     const showHint = (hint: string) => {
       if (this.phase !== "geoGuessing" || this.currentGeoLocation !== location) return;
       this.geoHint = hint;
       this.sendAll({ type: "geo-hint", hint });
     };
-    this.later(() => showHint(`Continent: ${location.continent}`), geoTime * 0.33 * 1000);
-    if (country) this.later(() => showHint(`Country: ${country}`), geoTime * 0.66 * 1000);
+    this.later(() => showHint(firstHint), geoTime * 0.33 * 1000);
+    this.later(() => showHint(secondHint), geoTime * 0.66 * 1000);
   }
 
   private endGeoRound() {

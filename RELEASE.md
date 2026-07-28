@@ -215,7 +215,7 @@
 > Better locations, fairer hints, more ways to play.
 
 - [ ] 📸 Locations picked from pre-checked Street View panoramas — no blank screens
-- [ ] 🧭 Softer hints instead of naming the country
+- [x] 🧭 **Softer hints** — which side they drive on, then the continent and the country's first letter
 - [x] ⚖️ **Balanced regions** — every continent comes up equally often, with more cities in Africa, Oceania and South America
 - [x] 🔁 No repeated cities within a game, and Amman is back in Jordan
 - [ ] 🗺️ **Region packs** — Europe only, Asia only…

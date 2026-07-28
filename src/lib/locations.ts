@@ -239,3 +239,20 @@ export function generateRandomLocation(previous: GeoLocation[] = []): GeoLocatio
     continent: city.continent,
   };
 }
+
+/** Countries and territories in the list where people drive on the left */
+const DRIVES_LEFT = new Set([
+  "UK", "Japan", "Hong Kong", "Singapore", "Malaysia", "Thailand", "Indonesia", "India",
+  "South Africa", "Kenya", "Tanzania", "Uganda", "Botswana", "Lesotho", "Eswatini",
+  "Australia", "New Zealand",
+]);
+
+/** Two hints that narrow it down without giving the country away */
+export function locationHints(location: GeoLocation): [string, string] {
+  const country = countryOf(location.name);
+  const side = DRIVES_LEFT.has(country) ? "left" : "right";
+  return [
+    `They drive on the ${side} here`,
+    `${location.continent} · starts with "${country[0]}"`,
+  ];
+}
