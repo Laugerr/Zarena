@@ -31,6 +31,10 @@ const CITIES: City[] = [
   { lat: 19.4326,  lng: -99.1332,  name: "Mexico City, Mexico",  continent: "North America" },
   { lat: 20.9674,  lng: -89.6230,  name: "Mérida, Mexico",       continent: "North America" },
   { lat: 20.6597,  lng: -103.3496, name: "Guadalajara, Mexico",  continent: "North America" },
+  { lat: 14.6349, lng: -90.5069, name: "Guatemala City, Guatemala", continent: "North America" },
+  { lat: 8.9824, lng: -79.5199, name: "Panama City, Panama", continent: "North America" },
+  { lat: 18.4861, lng: -69.9312, name: "Santo Domingo, Dominican Republic", continent: "North America" },
+  { lat: 18.4655, lng: -66.1057, name: "San Juan, Puerto Rico", continent: "North America" },
 
   // ── South America ──────────────────────────────────────────────────────────
   { lat: -22.9068, lng: -43.1729,  name: "Rio de Janeiro, Brazil",    continent: "South America" },
@@ -44,6 +48,17 @@ const CITIES: City[] = [
   { lat: -16.5000, lng: -68.1193,  name: "La Paz, Bolivia",           continent: "South America" },
   { lat: -25.2867, lng: -57.6470,  name: "Asunción, Paraguay",        continent: "South America" },
   { lat: -34.9011, lng: -56.1915,  name: "Montevideo, Uruguay",       continent: "South America" },
+  { lat: -12.9777, lng: -38.5016, name: "Salvador, Brazil", continent: "South America" },
+  { lat: -15.7939, lng: -47.8828, name: "Brasília, Brazil", continent: "South America" },
+  { lat: -31.4201, lng: -64.1888, name: "Córdoba, Argentina", continent: "South America" },
+  { lat: -32.8895, lng: -68.8458, name: "Mendoza, Argentina", continent: "South America" },
+  { lat: -33.0472, lng: -71.6127, name: "Valparaíso, Chile", continent: "South America" },
+  { lat: 6.2442, lng: -75.5812, name: "Medellín, Colombia", continent: "South America" },
+  { lat: 10.391, lng: -75.4794, name: "Cartagena, Colombia", continent: "South America" },
+  { lat: -2.171, lng: -79.9224, name: "Guayaquil, Ecuador", continent: "South America" },
+  { lat: -13.532, lng: -71.9675, name: "Cusco, Peru", continent: "South America" },
+  { lat: -16.409, lng: -71.5375, name: "Arequipa, Peru", continent: "South America" },
+  { lat: -17.7833, lng: -63.1821, name: "Santa Cruz, Bolivia", continent: "South America" },
 
   // ── Europe ────────────────────────────────────────────────────────────────
   { lat: 51.5074,  lng: -0.1278,   name: "London, UK",               continent: "Europe" },
@@ -101,7 +116,7 @@ const CITIES: City[] = [
   { lat: 31.7683,  lng: 35.2137,   name: "Jerusalem, Israel",         continent: "Asia" },
   { lat: 32.0853,  lng: 34.7818,   name: "Tel Aviv, Israel",          continent: "Asia" },
   { lat: 33.8938,  lng: 35.5018,   name: "Beirut, Lebanon",           continent: "Asia" },
-  { lat: 31.9522,  lng: 35.2332,   name: "Amman, Jordan",             continent: "Asia" },
+  { lat: 31.9539,  lng: 35.9106,   name: "Amman, Jordan",             continent: "Asia" },
 
   // ── Asia ──────────────────────────────────────────────────────────────────
   { lat: 35.6762,  lng: 139.6503,  name: "Tokyo, Japan",              continent: "Asia" },
@@ -145,6 +160,17 @@ const CITIES: City[] = [
   { lat: 6.5244,   lng: 3.3792,    name: "Lagos, Nigeria",            continent: "Africa" },
   { lat: 5.5600,   lng: -0.2057,   name: "Accra, Ghana",              continent: "Africa" },
   { lat: 9.0054,   lng: 38.7636,   name: "Addis Ababa, Ethiopia",     continent: "Africa" },
+  { lat: -25.7479, lng: 28.2293, name: "Pretoria, South Africa", continent: "Africa" },
+  { lat: -4.0435, lng: 39.6682, name: "Mombasa, Kenya", continent: "Africa" },
+  { lat: 9.0765, lng: 7.3986, name: "Abuja, Nigeria", continent: "Africa" },
+  { lat: 6.6885, lng: -1.6244, name: "Kumasi, Ghana", continent: "Africa" },
+  { lat: 14.6937, lng: -17.4441, name: "Dakar, Senegal", continent: "Africa" },
+  { lat: 0.3476, lng: 32.5825, name: "Kampala, Uganda", continent: "Africa" },
+  { lat: -1.9441, lng: 30.0619, name: "Kigali, Rwanda", continent: "Africa" },
+  { lat: -24.6282, lng: 25.9231, name: "Gaborone, Botswana", continent: "Africa" },
+  { lat: -18.8792, lng: 47.5079, name: "Antananarivo, Madagascar", continent: "Africa" },
+  { lat: -29.3151, lng: 27.4869, name: "Maseru, Lesotho", continent: "Africa" },
+  { lat: -26.3054, lng: 31.1367, name: "Mbabane, Eswatini", continent: "Africa" },
 
   // ── Oceania ───────────────────────────────────────────────────────────────
   { lat: -33.8688, lng: 151.2093,  name: "Sydney, Australia",         continent: "Oceania" },
@@ -155,13 +181,49 @@ const CITIES: City[] = [
   { lat: -36.8485, lng: 174.7633,  name: "Auckland, New Zealand",     continent: "Oceania" },
   { lat: -41.2865, lng: 174.7762,  name: "Wellington, New Zealand",   continent: "Oceania" },
   { lat: -43.5321, lng: 172.6362,  name: "Christchurch, New Zealand", continent: "Oceania" },
+  { lat: -35.2809, lng: 149.13, name: "Canberra, Australia", continent: "Oceania" },
+  { lat: -42.8821, lng: 147.3272, name: "Hobart, Australia", continent: "Oceania" },
+  { lat: -12.4634, lng: 130.8456, name: "Darwin, Australia", continent: "Oceania" },
+  { lat: -16.9186, lng: 145.7781, name: "Cairns, Australia", continent: "Oceania" },
+  { lat: -45.8788, lng: 170.5028, name: "Dunedin, New Zealand", continent: "Oceania" },
+  { lat: -37.787, lng: 175.2793, name: "Hamilton, New Zealand", continent: "Oceania" },
 ];
 
 // ±2 km jitter so every game shows a different street within the city
 const JITTER = 0.018;
 
-export function generateRandomLocation(): GeoLocation {
-  const city = CITIES[Math.floor(Math.random() * CITIES.length)];
+const pickOne = <T>(items: T[]): T => items[Math.floor(Math.random() * items.length)];
+
+/** Keep the items that pass, or all of them when none do */
+const prefer = <T>(items: T[], test: (item: T) => boolean): T[] => {
+  const kept = items.filter(test);
+  return kept.length > 0 ? kept : items;
+};
+
+/** "Paris, France" → "France"; city-states like "Singapore" are their own country */
+export function countryOf(name: string): string {
+  return name.split(",").pop()!.trim();
+}
+
+/**
+ * Picks a continent, then a country, then a city, so places with many cities in the list
+ * (Europe, the USA) don't come up more often than the others.
+ * `previous` = this game's earlier locations: cities never repeat, countries and
+ * back-to-back continents are avoided while there is something else left.
+ */
+export function generateRandomLocation(previous: GeoLocation[] = []): GeoLocation {
+  const usedCities = new Set(previous.map((p) => p.name));
+  const usedCountries = new Set(previous.map((p) => countryOf(p.name)));
+  const lastContinent = previous.at(-1)?.continent;
+
+  let pool = prefer(CITIES, (c) => !usedCities.has(c.name));
+  pool = prefer(pool, (c) => !usedCountries.has(countryOf(c.name)));
+  pool = prefer(pool, (c) => c.continent !== lastContinent);
+  const continent = pickOne([...new Set(pool.map((c) => c.continent))]);
+  pool = pool.filter((c) => c.continent === continent);
+  const country = pickOne([...new Set(pool.map((c) => countryOf(c.name)))]);
+  const city = pickOne(pool.filter((c) => countryOf(c.name) === country));
+
   const lat = city.lat + (Math.random() - 0.5) * JITTER * 2;
   const lng = city.lng + (Math.random() - 0.5) * JITTER * 2;
   const heading = Math.floor(Math.random() * 360);

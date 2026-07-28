@@ -216,7 +216,8 @@
 
 - [ ] 📸 Locations picked from pre-checked Street View panoramas — no blank screens
 - [ ] 🧭 Softer hints instead of naming the country
-- [ ] ⚖️ More balanced regions (more Africa, Oceania, South America)
+- [x] ⚖️ **Balanced regions** — every continent comes up equally often, with more cities in Africa, Oceania and South America
+- [x] 🔁 No repeated cities within a game, and Amman is back in Jordan
 - [ ] 🗺️ **Region packs** — Europe only, Asia only…
 - [ ] 🏳️ **Guess-the-country mode**
 - [ ] 🔥 **Streak mode** — how many countries in a row?

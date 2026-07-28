@@ -96,6 +96,8 @@ export class RoomServer extends Server {
 
   // GeoGuess state
   currentGeoLocation: GeoLocation | null = null;
+  /** Locations already played in this game, so they don't come back */
+  geoHistory: GeoLocation[] = [];
   geoGuesses = new Map<string, LatLng>();
   geoHint: string | null = null;
   geoRoundResults: { results: GeoGuessResult[]; location: GeoLocation } | null = null;
@@ -425,6 +427,7 @@ export class RoomServer extends Server {
     this.drawingArtists = [];
     this.drawingVotes.clear();
     this.currentGeoLocation = null;
+    this.geoHistory = [];
     this.geoGuesses.clear();
     this.geoHint = null;
     this.geoRoundResults = null;
@@ -761,7 +764,8 @@ export class RoomServer extends Server {
     this.phase = "geoGuessing";
     this.geoGuesses.clear();
     this.geoHint = null;
-    const location = generateRandomLocation();
+    const location = generateRandomLocation(this.geoHistory);
+    this.geoHistory.push(location);
     this.currentGeoLocation = location;
 
     this.broadcastPhaseChange();
