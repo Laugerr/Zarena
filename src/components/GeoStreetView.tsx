@@ -4,13 +4,13 @@ type GeoStreetViewProps = {
   lat: number;
   lng: number;
   heading: number;
+  pano: string;
   apiKey: string;
 };
 
-export default function GeoStreetView({ lat, lng, heading, apiKey }: GeoStreetViewProps) {
-  // radius=1500 — tight enough to land on an actual road, not a 360° photosphere
-  // source=outdoor — prefer street-level imagery over indoor/photosphere
-  const src = `https://www.google.com/maps/embed/v1/streetview?key=${apiKey}&location=${lat},${lng}&heading=${heading}&pitch=0&fov=90&radius=1500&source=outdoor`;
+export default function GeoStreetView({ lat, lng, heading, pano, apiKey }: GeoStreetViewProps) {
+  // Open the exact panorama; the location is Google's fallback if that panorama is ever removed
+  const src = `https://www.google.com/maps/embed/v1/streetview?key=${apiKey}&pano=${pano}&location=${lat},${lng}&heading=${heading}&pitch=0&fov=90`;
 
   return (
     // overflow-hidden clips anything outside this box

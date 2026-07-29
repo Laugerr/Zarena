@@ -910,6 +910,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
               lat={game.geoLocation.lat}
               lng={game.geoLocation.lng}
               heading={game.geoLocation.heading}
+              pano={game.geoLocation.pano}
               apiKey={apiKey}
             />
           </div>

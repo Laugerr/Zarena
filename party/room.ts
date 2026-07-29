@@ -855,7 +855,7 @@ export class RoomServer extends Server {
       drawingVotes: this.countDrawingVotes(),
       titles: this.titles,
       geoLocation: this.currentGeoLocation
-        ? { ...this.currentGeoLocation.position, heading: this.currentGeoLocation.heading }
+        ? { ...this.currentGeoLocation.position, heading: this.currentGeoLocation.heading, pano: this.currentGeoLocation.pano }
         : null,
       geoGuesses: [],
       geoLocationName: null, // only revealed in results

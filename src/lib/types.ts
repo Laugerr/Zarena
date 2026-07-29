@@ -104,7 +104,7 @@ export type GameState = {
   /** End-of-game awards */
   titles: PlayerTitle[];
   // GeoGuess
-  geoLocation: { lat: number; lng: number; heading: number } | null;
+  geoLocation: { lat: number; lng: number; heading: number; pano: string } | null;
   geoGuesses: GeoGuessResult[];
   geoLocationName: string | null;
   geoHint: string | null;
