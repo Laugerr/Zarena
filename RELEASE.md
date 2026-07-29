@@ -214,7 +214,7 @@
 
 > Better locations, fairer hints, more ways to play.
 
-- [ ] 📸 Locations picked from pre-checked Street View panoramas — no blank screens
+- [x] 📸 **Checked locations** — about 760 real Street View spots in 155 cities, so no more blank screens
 - [x] 🧭 **Softer hints** — which side they drive on, then the continent and the country's first letter
 - [x] ⚖️ **Balanced regions** — every continent comes up equally often, with more cities in Africa, Oceania and South America
 - [x] 🔁 No repeated cities within a game, and Amman is back in Jordan

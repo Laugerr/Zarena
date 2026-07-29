@@ -73,6 +73,8 @@ export type LatLng = { lat: number; lng: number };
 /** A GeoGuess location */
 export type GeoLocation = {
   id: string;
+  /** Street View panorama id */
+  pano: string;
   position: LatLng;
   heading: number;
   name: string;     // revealed after round — "City, Country"
