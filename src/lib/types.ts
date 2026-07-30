@@ -1,3 +1,5 @@
+import type { GeoRegion } from "./regions";
+
 /** Represents a player in a room */
 export type Player = {
   id: string;
@@ -18,6 +20,7 @@ export type RoomSettings = {
   wordCount: number;
   hints: number;
   geoTime: number;
+  geoRegion: GeoRegion;
   useCustomWords: boolean;
   customWords: string; // comma or newline separated
   selectedCategories: string[]; // empty = all categories
@@ -32,6 +35,7 @@ export const DEFAULT_SETTINGS: RoomSettings = {
   wordCount: 3,
   hints: 2,
   geoTime: 60,
+  geoRegion: "world",
   useCustomWords: false,
   customWords: "",
   selectedCategories: [],

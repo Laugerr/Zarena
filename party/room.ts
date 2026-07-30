@@ -764,7 +764,7 @@ export class RoomServer extends Server {
     this.phase = "geoGuessing";
     this.geoGuesses.clear();
     this.geoHint = null;
-    const location = generateRandomLocation(this.geoHistory);
+    const location = generateRandomLocation(this.geoHistory, this.settings.geoRegion);
     this.geoHistory.push(location);
     this.currentGeoLocation = location;
 
@@ -773,7 +773,7 @@ export class RoomServer extends Server {
 
     // Progressive hints at 33% and 66% of the time
     const geoTime = this.settings.geoTime;
-    const [firstHint, secondHint] = locationHints(location);
+    const [firstHint, secondHint] = locationHints(location, this.settings.geoRegion);
     const showHint = (hint: string) => {
       if (this.phase !== "geoGuessing" || this.currentGeoLocation !== location) return;
       this.geoHint = hint;

@@ -1,6 +1,7 @@
 "use client";
 
 import type { Player, RoomSettings } from "@/lib/types";
+import { REGIONS, type GeoRegion } from "@/lib/regions";
 import { getAvatar } from "@/lib/avatars";
 import ChatBox, { type ChatEntry } from "@/components/ChatBox";
 
@@ -104,6 +105,21 @@ export default function GeoLobby({
                 onChange={(v) => updateSetting("maxPlayers", v)}
                 disabled={!isHost}
               />
+            </SettingRow>
+            <SettingRow label="🗺️ Region">
+              <select
+                value={settings.geoRegion}
+                onChange={(e) => updateSetting("geoRegion", e.target.value as GeoRegion)}
+                disabled={!isHost}
+                aria-label="Region"
+                className="w-full rounded-xl border border-surface-lighter bg-surface-light px-1 py-1.5 text-center text-xs font-bold text-foreground focus:border-accent focus:outline-none disabled:opacity-30 transition-colors cursor-pointer"
+              >
+                {Object.entries(REGIONS).map(([id, r]) => (
+                  <option key={id} value={id}>
+                    {r.emoji} {r.label}
+                  </option>
+                ))}
+              </select>
             </SettingRow>
             <SettingRow label="⏱️ Guess Time">
               <TimeSelect
@@ -236,7 +252,7 @@ function SettingRow({
   return (
     <div className="flex h-9 items-center justify-between gap-3">
       <span className="text-xs font-semibold text-foreground/60">{label}</span>
-      <div className="w-24 text-right">{children}</div>
+      <div className="w-28 text-right">{children}</div>
     </div>
   );
 }

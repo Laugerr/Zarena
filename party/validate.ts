@@ -1,6 +1,7 @@
 // Server-side validation: never trust what a client sends.
 import type { ClientMessage, LatLng, RoomSettings, Stroke } from "../src/lib/types";
 import { DEFAULT_SETTINGS } from "../src/lib/types";
+import { isGeoRegion } from "../src/lib/regions";
 import { WORD_CATEGORIES } from "../src/lib/words";
 
 export const LIMITS = {
@@ -49,6 +50,7 @@ export function sanitizeSettings(raw: unknown, current: RoomSettings): RoomSetti
     wordCount: clamp(s.wordCount, 1, 5, current.wordCount ?? DEFAULT_SETTINGS.wordCount),
     hints: clamp(s.hints, 0, 5, current.hints),
     geoTime: clamp(s.geoTime, 15, 300, current.geoTime),
+    geoRegion: isGeoRegion(s.geoRegion) ? s.geoRegion : current.geoRegion,
     useCustomWords: s.useCustomWords === true,
     customWords: typeof s.customWords === "string" ? s.customWords.slice(0, LIMITS.customWordsLength) : "",
     selectedCategories: [...new Set(categories)],

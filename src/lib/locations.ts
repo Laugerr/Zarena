@@ -1,5 +1,6 @@
 import type { GeoLocation } from "./types";
 import { CITIES } from "./geo-cities";
+import { REGIONS, type GeoRegion } from "./regions";
 
 const pickOne = <T>(items: T[]): T => items[Math.floor(Math.random() * items.length)];
 
@@ -20,12 +21,14 @@ export function countryOf(name: string): string {
  * `previous` = this game's earlier locations: cities never repeat, countries and
  * back-to-back continents are avoided while there is something else left.
  */
-export function generateRandomLocation(previous: GeoLocation[] = []): GeoLocation {
+export function generateRandomLocation(previous: GeoLocation[] = [], region: GeoRegion = "world"): GeoLocation {
+  const { continents } = REGIONS[region];
   const usedCities = new Set(previous.map((p) => p.name));
   const usedCountries = new Set(previous.map((p) => countryOf(p.name)));
   const lastContinent = previous.at(-1)?.continent;
 
-  let pool = prefer(CITIES, (c) => !usedCities.has(c.name));
+  let pool = CITIES.filter((c) => !continents || continents.includes(c.continent));
+  pool = prefer(pool, (c) => !usedCities.has(c.name));
   pool = prefer(pool, (c) => !usedCountries.has(countryOf(c.name)));
   pool = prefer(pool, (c) => c.continent !== lastContinent);
   const continent = pickOne([...new Set(pool.map((c) => c.continent))]);
@@ -54,11 +57,14 @@ const DRIVES_LEFT = new Set([
 ]);
 
 /** Two hints that narrow it down without giving the country away */
-export function locationHints(location: GeoLocation): [string, string] {
+export function locationHints(location: GeoLocation, region: GeoRegion = "world"): [string, string] {
   const country = countryOf(location.name);
   const side = DRIVES_LEFT.has(country) ? "left" : "right";
   return [
     `They drive on the ${side} here`,
-    `${location.continent} · starts with "${country[0]}"`,
+    // In a one-continent pack everyone already knows the continent
+    REGIONS[region].continents?.length === 1
+      ? `The country starts with "${country[0]}"`
+      : `${location.continent} · starts with "${country[0]}"`,
   ];
 }
