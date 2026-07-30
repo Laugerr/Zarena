@@ -16,6 +16,7 @@ import type {
 import { DEFAULT_SETTINGS, REACTIONS } from "../src/lib/types";
 import { WORDS_EN, WORD_CATEGORIES } from "../src/lib/words";
 import { generateRandomLocation, locationHints } from "../src/lib/locations";
+import { geoPoints } from "../src/lib/regions";
 import { judgeGuess } from "./guess";
 import {
   LIMITS,
@@ -793,7 +794,7 @@ export class RoomServer extends Server {
     for (const [id, player] of this.players) {
       const guess = this.geoGuesses.get(id);
       const distance = guess ? this.haversineDistance(guess, location.position) : 20000;
-      const points = guess ? Math.round(5000 * Math.exp(-distance / 3000)) : 0;
+      const points = guess ? geoPoints(distance, this.settings.geoRegion) : 0;
       player.score += points;
       results.push({ playerId: id, playerName: player.name, guess: guess ?? { lat: 0, lng: 0 }, distance, points });
     }

@@ -218,7 +218,7 @@
 - [x] 🧭 **Softer hints** — which side they drive on, then the continent and the country's first letter
 - [x] ⚖️ **Balanced regions** — every continent comes up equally often, with more cities in Africa, Oceania and South America
 - [x] 🔁 No repeated cities within a game, and Amman is back in Jordan
-- [x] 🗺️ **Region packs** — World, Europe, Asia, Africa, Americas or Oceania
+- [x] 🗺️ **Region packs** — World, Europe, Asia, Africa, Americas or Oceania, with the map and the scoring adjusted to match
 - [ ] 🏳️ **Guess-the-country mode**
 - [ ] 🔥 **Streak mode** — how many countries in a row?
 

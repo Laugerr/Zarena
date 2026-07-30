@@ -42,6 +42,7 @@ const GeoResults = dynamic(() => import("@/components/GeoResults"), { ssr: false
 import { FloatingReactions, ReactionBar, type FloatingReaction } from "@/components/Reactions";
 import DrawRoundEnd from "@/components/DrawRoundEnd";
 import DrawingGallery, { type GalleryItem } from "@/components/DrawingGallery";
+import { REGIONS } from "@/lib/regions";
 import { titleLabel } from "@/lib/titles";
 import { renderStrokesToImage } from "@/lib/canvas";
 
@@ -865,7 +866,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
                 {game.round}/{game.totalRounds}
               </span>
               <span className="text-xs text-foreground/30 hidden sm:inline">
-                🌍 Where is this?
+                {REGIONS[settings.geoRegion]?.emoji ?? "🌍"} Where is this?
               </span>
             </div>
 
@@ -918,6 +919,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
           {/* Guess Map */}
           <div className="flex-1 min-h-[180px] lg:max-w-80 lg:min-h-0 short-land:min-h-0 short-land:max-w-[42%]">
             <GeoGuessMap
+              region={settings.geoRegion}
               onGuess={(position) => {
                 setHasGeoGuessed(true);
                 send({ type: "geo-guess", position });

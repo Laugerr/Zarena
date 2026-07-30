@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { LatLng } from "@/lib/types";
+import { REGIONS, type GeoRegion } from "@/lib/regions";
 import { MapContainer, TileLayer, Marker, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import { MAP_MAX_ZOOM, MAP_TILE_ATTRIBUTION, MAP_TILE_URL } from "@/lib/mapTiles";
@@ -16,6 +17,7 @@ const guessIcon = new L.Icon({
 });
 
 type GeoGuessMapProps = {
+  region: GeoRegion;
   onGuess: (position: LatLng) => void;
   hasGuessed: boolean;
   disabled: boolean;
@@ -30,9 +32,11 @@ function ClickHandler({ onSelect }: { onSelect: (latlng: LatLng) => void }) {
   return null;
 }
 
-export default function GeoGuessMap({ onGuess, hasGuessed, disabled }: GeoGuessMapProps) {
+export default function GeoGuessMap({ region, onGuess, hasGuessed, disabled }: GeoGuessMapProps) {
   const [selected, setSelected] = useState<LatLng | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const bounds = REGIONS[region]?.bounds;
+  const startView = bounds ? { bounds } : { center: [20, 0] as [number, number], zoom: 2 };
 
   return (
     <>
@@ -50,8 +54,7 @@ export default function GeoGuessMap({ onGuess, hasGuessed, disabled }: GeoGuessM
           </div>
           <div className="flex-1 min-h-0 rounded-2xl overflow-hidden border border-surface-lighter">
             <MapContainer
-              center={[20, 0]}
-              zoom={2}
+              {...startView}
               className="w-full h-full"
               style={{ background: "#14142b" }}
               attributionControl
@@ -81,8 +84,7 @@ export default function GeoGuessMap({ onGuess, hasGuessed, disabled }: GeoGuessM
       <div className="relative w-full h-full flex flex-col">
         <div className="flex-1 min-h-0 rounded-2xl overflow-hidden border border-surface-lighter">
           <MapContainer
-            center={[20, 0]}
-            zoom={2}
+            {...startView}
             className="w-full h-full"
             style={{ background: "#14142b" }}
             attributionControl
