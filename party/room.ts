@@ -45,6 +45,8 @@ const GEO_RESULTS_TIME = 8;
 /** Guess the country: points for a correct answer, from the first to the last second */
 const COUNTRY_MAX_POINTS = 1000;
 const COUNTRY_MIN_POINTS = 500;
+/** Streak mode ends when everyone is out, or here */
+const STREAK_MAX_ROUNDS = 30;
 
 /** What a player did during a Draw & Guess game, for the end-of-game titles */
 type PlayerStats = {
@@ -107,7 +109,9 @@ export class RoomServer extends Server {
   geoChoices: string[] = [];
   /** Guess-the-country answers, with the points they are worth if correct */
   geoAnswers = new Map<string, { country: string; points: number }>();
-  geoRoundResults: { results: GeoGuessResult[]; location: GeoLocation } | null = null;
+  geoRoundResults: { results: GeoGuessResult[]; location: GeoLocation; isLast: boolean } | null = null;
+  /** Streak mode: players who got one wrong */
+  geoOut = new Set<string>();
 
   // ─── Connection lifecycle ────────────────────────────────────────────────
 
@@ -247,6 +251,8 @@ export class RoomServer extends Server {
 
     const player: Player = { id: conn.id, name, score: 0, hasGuessedCorrectly: false, connected: true };
     this.players.set(conn.id, player);
+    // Too late for this streak: watch until the next game
+    if (this.isStreakGame()) this.geoOut.add(conn.id);
     if (!this.hostId) this.hostId = conn.id;
 
     this.addToTurnOrder(conn.id);
@@ -441,6 +447,7 @@ export class RoomServer extends Server {
     this.geoGuesses.clear();
     this.geoAnswers.clear();
     this.geoChoices = [];
+    this.geoOut.clear();
     this.geoHint = null;
     this.geoRoundResults = null;
     for (const player of this.players.values()) {
@@ -768,7 +775,7 @@ export class RoomServer extends Server {
 
   private handleGeoCountry(conn: Connection, country: unknown) {
     if (this.phase !== "geoGuessing" || this.settings.geoMode === "pin") return;
-    if (this.geoAnswers.has(conn.id)) return;
+    if (this.geoAnswers.has(conn.id) || this.geoOut.has(conn.id)) return;
     if (typeof country !== "string" || !this.geoChoices.includes(country)) return;
 
     const speed = this.timeLeft / this.settings.geoTime;
@@ -783,9 +790,13 @@ export class RoomServer extends Server {
     return this.geoGuesses.has(id) || this.geoAnswers.has(id);
   }
 
+  private isStreakGame(): boolean {
+    return this.settings.geoMode === "streak" && (this.phase === "geoGuessing" || this.phase === "geoResults");
+  }
+
   private checkAllGeoGuessed() {
     if (this.phase !== "geoGuessing") return;
-    const active = this.connectedPlayers();
+    const active = this.connectedPlayers().filter((p) => !this.geoOut.has(p.id));
     if (active.length > 0 && active.every((p) => this.hasGeoAnswered(p.id))) this.endGeoRound();
   }
 
@@ -822,11 +833,16 @@ export class RoomServer extends Server {
     const location = this.currentGeoLocation;
     const results: GeoGuessResult[] = [];
 
+    const isStreak = this.settings.geoMode === "streak";
+
     for (const [id, player] of this.players) {
+      if (this.geoOut.has(id)) continue;
       if (this.settings.geoMode !== "pin") {
         const answer = this.geoAnswers.get(id);
         const correct = answer?.country === countryOf(location.name);
-        const points = answer && correct ? answer.points : 0;
+        // In streak mode the score is the number of countries in a row
+        const points = !answer || !correct ? 0 : isStreak ? 1 : answer.points;
+        if (isStreak && !correct) this.geoOut.add(id);
         player.score += points;
         results.push({
           playerId: id, playerName: player.name, guess: { lat: 0, lng: 0 }, distance: 20000, points,
@@ -843,12 +859,19 @@ export class RoomServer extends Server {
     results.sort((a, b) => b.points - a.points);
 
     this.phase = "geoResults";
-    this.geoRoundResults = { results, location };
-    this.sendAll({ type: "geo-round-results", results, location, scores: this.scoreMap() });
+    const isLast = isStreak
+      ? this.round >= STREAK_MAX_ROUNDS || this.geoOut.size >= this.players.size
+      : this.round >= this.settings.rounds;
+    this.geoRoundResults = { results, location, isLast };
+    this.sendAll({
+      type: "geo-round-results", results, location, isLast, scores: this.scoreMap(), out: [...this.geoOut],
+    });
 
     this.startTimer(GEO_RESULTS_TIME, () => {
       this.round++;
-      if (this.round > this.settings.rounds) this.endGame();
+      // Whoever was still in may have left during the results
+      const nobodyLeft = isStreak && [...this.players.keys()].every((id) => this.geoOut.has(id));
+      if (isLast || nobodyLeft) this.endGame();
       else this.startGeoRound();
     });
   }
@@ -904,6 +927,7 @@ export class RoomServer extends Server {
       geoLocationName: null, // only revealed in results
       geoHint: this.geoHint,
       geoChoices: this.geoChoices,
+      geoOut: [...this.geoOut],
       geoAnswered: [...this.geoGuesses.keys(), ...this.geoAnswers.keys()],
       revealedWord: this.phase === "roundEnd" ? this.currentWord : null,
       geoRoundResults: this.phase === "geoResults" ? this.geoRoundResults : null,

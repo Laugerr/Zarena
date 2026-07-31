@@ -10,8 +10,8 @@ export type Player = {
   connected: boolean;
 };
 
-/** GeoGuess: place a pin, or name the country from a few choices */
-export type GeoMode = "pin" | "country";
+/** GeoGuess: place a pin, name the country, or keep naming countries until you get one wrong */
+export type GeoMode = "pin" | "country" | "streak";
 
 /** Room settings configured by the host */
 export type RoomSettings = {
@@ -124,9 +124,11 @@ export type GameState = {
   geoChoices: string[];
   /** Players who already answered this round */
   geoAnswered: string[];
+  /** Streak mode: players who got one wrong and are now watching */
+  geoOut: string[];
   /** Results screens, so players who arrive mid-results see them too */
   revealedWord: string | null;
-  geoRoundResults: { results: GeoGuessResult[]; location: GeoLocation } | null;
+  geoRoundResults: { results: GeoGuessResult[]; location: GeoLocation; isLast: boolean } | null;
   // Shared
   timeLeft: number;
   round: number;
@@ -181,7 +183,7 @@ export type ServerMessage =
   /** `drawingId` is null when nothing was drawn */
   | { type: "round-end"; word: string; drawingId: number | null; scores: Record<string, number>; bonuses: Record<string, TurnBonus[]> }
   | { type: "game-end"; scores: Record<string, number>; titles: PlayerTitle[] }
-  | { type: "geo-round-results"; results: GeoGuessResult[]; location: GeoLocation; scores: Record<string, number> }
+  | { type: "geo-round-results"; results: GeoGuessResult[]; location: GeoLocation; isLast: boolean; scores: Record<string, number>; out: string[] }
   | { type: "player-guessed"; playerId: string }
   | { type: "geo-hint"; hint: string }
   | { type: "correct-guesser-chat"; playerName: string; text: string }

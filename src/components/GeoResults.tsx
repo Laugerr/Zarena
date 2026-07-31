@@ -30,9 +30,10 @@ type GeoResultsProps = {
   /** Seconds until the next round (live, from the server timer) */
   countdown: number;
   isLastRound: boolean;
+  isStreak: boolean;
 };
 
-export default function GeoResults({ results, location, scores, myId, countdown, isLastRound }: GeoResultsProps) {
+export default function GeoResults({ results, location, scores, myId, countdown, isLastRound, isStreak }: GeoResultsProps) {
   return (
     <div className="flex flex-1 min-h-0 flex-col gap-2 sm:gap-3 p-2 sm:p-3 short-land:gap-1.5 short-land:p-1.5 bg-gradient-game overflow-hidden">
       {/* Location name reveal + home button */}
@@ -132,8 +133,12 @@ export default function GeoResults({ results, location, scores, myId, countdown,
                   </div>
                 </div>
                 <div className="text-right shrink-0 ml-2">
-                  <p className="font-mono font-black text-accent-light text-sm">+{r.points}</p>
-                  <p className="text-[10px] text-foreground/30">Total: {scores[r.playerId] ?? 0}</p>
+                  <p className="font-mono font-black text-accent-light text-sm">
+                    {isStreak ? `🔥 ${scores[r.playerId] ?? 0}` : `+${r.points}`}
+                  </p>
+                  <p className="text-[10px] text-foreground/30">
+                    {isStreak ? (r.correct ? "Still in" : "Out") : `Total: ${scores[r.playerId] ?? 0}`}
+                  </p>
                 </div>
               </div>
             ))}

@@ -36,6 +36,13 @@ const GEO_MODES: Record<GeoMode, { label: string; rules: [icon: string, text: st
       ["⏱️", "Faster answers score more (500 to 1,000)"],
     ],
   },
+  streak: {
+    label: "🔥 Streak",
+    rules: [
+      ["🔥", "Name as many countries in a row as you can"],
+      ["💀", "One wrong answer and you're out"],
+    ],
+  },
 };
 const ROUNDS_OPTIONS = [1, 2, 3, 4, 5];
 const MAX_PLAYERS_OPTIONS = [2, 3, 4, 5, 6, 7, 8, 10, 12];
@@ -160,14 +167,17 @@ export default function GeoLobby({
                 disabled={!isHost}
               />
             </SettingRow>
-            <SettingRow label="🔄 Rounds">
-              <Select
-                options={ROUNDS_OPTIONS}
-                value={settings.rounds}
-                onChange={(v) => updateSetting("rounds", v)}
-                disabled={!isHost}
-              />
-            </SettingRow>
+            {/* A streak lasts until everyone is out */}
+            {settings.geoMode !== "streak" && (
+              <SettingRow label="🔄 Rounds">
+                <Select
+                  options={ROUNDS_OPTIONS}
+                  value={settings.rounds}
+                  onChange={(v) => updateSetting("rounds", v)}
+                  disabled={!isHost}
+                />
+              </SettingRow>
+            )}
           </div>
 
           {/* How it works */}

@@ -213,6 +213,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
   const [hasGeoGuessed, setHasGeoGuessed] = useState(false);
   const [geoResults, setGeoResults] = useState<GeoGuessResult[] | null>(null);
   const [geoResultLocation, setGeoResultLocation] = useState<GeoLocation | null>(null);
+  const [geoIsLast, setGeoIsLast] = useState(false);
   const [geoPlayerGuessed, setGeoPlayerGuessed] = useState<Set<string>>(new Set());
 
   const [prevScores, setPrevScores] = useState<Record<string, number>>({});
@@ -272,6 +273,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
             if (msg.game.geoRoundResults) {
               setGeoResults(msg.game.geoRoundResults.results);
               setGeoResultLocation(msg.game.geoRoundResults.location);
+              setGeoIsLast(msg.game.geoRoundResults.isLast);
             }
           }
           break;
@@ -530,7 +532,8 @@ function RoomSession({ code, name }: { code: string; name: string }) {
         case "geo-round-results":
           setGeoResults(msg.results);
           setGeoResultLocation(msg.location);
-          setGame((prev) => (prev ? { ...prev, phase: "geoResults" } : null));
+          setGeoIsLast(msg.isLast);
+          setGame((prev) => (prev ? { ...prev, phase: "geoResults", geoOut: msg.out } : null));
           setPlayers((prev) =>
             prev.map((p) => ({
               ...p,
@@ -837,7 +840,8 @@ function RoomSession({ code, name }: { code: string; name: string }) {
         scores={Object.fromEntries(players.map((p) => [p.id, p.score]))}
         myId={myId}
         countdown={game.timeLeft}
-        isLastRound={game.round >= game.totalRounds}
+        isLastRound={geoIsLast}
+        isStreak={settings.geoMode === "streak"}
       />
     );
   }
@@ -846,7 +850,9 @@ function RoomSession({ code, name }: { code: string; name: string }) {
   if (phase === "geoGuessing" && game.geoLocation) {
     const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY ?? "";
     const guessedCount = geoPlayerGuessed.size;
-    const totalPlayers = players.length;
+    const isStreak = settings.geoMode === "streak";
+    const totalPlayers = players.filter((p) => p.connected && !game.geoOut?.includes(p.id)).length;
+    const myStreak = players.find((p) => p.id === myId)?.score ?? 0;
 
     return (
       <main className="flex flex-1 min-h-0 flex-col gap-2 sm:gap-3 p-2 sm:p-3 short-land:gap-1.5 short-land:p-1.5 bg-gradient-game overflow-hidden">
@@ -867,7 +873,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
               )}
               <MuteButton />
               <span className="rounded-xl bg-accent/20 px-2 sm:px-3 py-1 text-xs font-black text-accent-light">
-                {game.round}/{game.totalRounds}
+                {isStreak ? `🔥 ${myStreak}` : `${game.round}/${game.totalRounds}`}
               </span>
               <span className="text-xs text-foreground/30 hidden sm:inline">
                 {REGIONS[settings.geoRegion]?.emoji ?? "🌍"} Where is this?
@@ -931,6 +937,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
                 send({ type: "geo-country", country });
               }}
               hasGuessed={hasGeoGuessed}
+              finalStreak={isStreak && game.geoOut?.includes(myId) ? myStreak : null}
             />
           </div>
           ) : (

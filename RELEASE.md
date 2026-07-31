@@ -220,7 +220,7 @@
 - [x] 🔁 No repeated cities within a game, and Amman is back in Jordan
 - [x] 🗺️ **Region packs** — World, Europe, Asia, Africa, Americas or Oceania, with the map and the scoring adjusted to match
 - [x] 🏳️ **Guess-the-country mode** — pick the right country out of four, faster answers score more
-- [ ] 🔥 **Streak mode** — how many countries in a row?
+- [x] 🔥 **Streak mode** — how many countries in a row? One wrong answer and you're out
 
 ---
 

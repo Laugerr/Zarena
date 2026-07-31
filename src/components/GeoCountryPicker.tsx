@@ -6,11 +6,25 @@ type GeoCountryPickerProps = {
   choices: string[];
   onPick: (country: string) => void;
   hasGuessed: boolean;
+  /** Streak mode: number of countries in a row, once this player is out */
+  finalStreak?: number | null;
 };
 
 /** Answer buttons for the guess-the-country modes, in place of the map */
-export default function GeoCountryPicker({ choices, onPick, hasGuessed }: GeoCountryPickerProps) {
+export default function GeoCountryPicker({ choices, onPick, hasGuessed, finalStreak = null }: GeoCountryPickerProps) {
   const [picked, setPicked] = useState<string | null>(null);
+
+  if (finalStreak !== null) {
+    return (
+      <div className="glass flex h-full flex-col items-center justify-center gap-1 rounded-2xl p-3 text-center">
+        <span className="text-3xl">💀</span>
+        <p className="text-sm font-black">You&apos;re out!</p>
+        <p className="text-xs text-foreground/50">
+          Your streak: <span className="font-black text-warning">🔥 {finalStreak}</span> · watching the others
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="glass flex h-full flex-col justify-center gap-2 overflow-y-auto rounded-2xl p-3">
