@@ -125,7 +125,9 @@ export default function GeoResults({ results, location, scores, myId, countdown,
                   <div className="min-w-0">
                     <p className="font-bold text-sm truncate">{r.playerName}</p>
                     <p className="text-[10px] text-foreground/40">
-                      {r.distance >= 20000 ? "No guess" : formatDistance(r.distance)}
+                      {r.country !== undefined
+                        ? r.country === null ? "No answer" : `${r.correct ? "✅" : "❌"} ${r.country}`
+                        : r.distance >= 20000 ? "No guess" : formatDistance(r.distance)}
                     </p>
                   </div>
                 </div>

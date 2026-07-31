@@ -15,7 +15,7 @@ import type {
 } from "../src/lib/types";
 import { DEFAULT_SETTINGS, REACTIONS } from "../src/lib/types";
 import { WORDS_EN, WORD_CATEGORIES } from "../src/lib/words";
-import { generateRandomLocation, locationHints } from "../src/lib/locations";
+import { countryChoices, countryOf, generateRandomLocation, locationHints } from "../src/lib/locations";
 import { geoPoints } from "../src/lib/regions";
 import { judgeGuess } from "./guess";
 import {
@@ -42,6 +42,9 @@ const CLEAR_DRAWING_BONUS = 25;
 const STREAK_STEP = 10;
 const STREAK_MAX_BONUS = 50;
 const GEO_RESULTS_TIME = 8;
+/** Guess the country: points for a correct answer, from the first to the last second */
+const COUNTRY_MAX_POINTS = 1000;
+const COUNTRY_MIN_POINTS = 500;
 
 /** What a player did during a Draw & Guess game, for the end-of-game titles */
 type PlayerStats = {
@@ -101,6 +104,9 @@ export class RoomServer extends Server {
   geoHistory: GeoLocation[] = [];
   geoGuesses = new Map<string, LatLng>();
   geoHint: string | null = null;
+  geoChoices: string[] = [];
+  /** Guess-the-country answers, with the points they are worth if correct */
+  geoAnswers = new Map<string, { country: string; points: number }>();
   geoRoundResults: { results: GeoGuessResult[]; location: GeoLocation } | null = null;
 
   // ─── Connection lifecycle ────────────────────────────────────────────────
@@ -163,6 +169,9 @@ export class RoomServer extends Server {
         break;
       case "geo-guess":
         this.handleGeoGuess(sender, data.position);
+        break;
+      case "geo-country":
+        this.handleGeoCountry(sender, data.country);
         break;
       case "end-game":
         this.handleEndGameEarly(sender);
@@ -313,7 +322,7 @@ export class RoomServer extends Server {
       if (drawerId === id) this.endTurn();
       else this.checkAllGuessed();
     } else if (this.phase === "geoGuessing") {
-      this.geoGuesses.delete(id);
+      // Their answer stays, so a refresh after guessing doesn't lose it
       this.checkAllGeoGuessed();
     }
 
@@ -430,6 +439,8 @@ export class RoomServer extends Server {
     this.currentGeoLocation = null;
     this.geoHistory = [];
     this.geoGuesses.clear();
+    this.geoAnswers.clear();
+    this.geoChoices = [];
     this.geoHint = null;
     this.geoRoundResults = null;
     for (const player of this.players.values()) {
@@ -745,7 +756,7 @@ export class RoomServer extends Server {
   // ─── GeoGuess ────────────────────────────────────────────────────────────
 
   private handleGeoGuess(conn: Connection, raw: unknown) {
-    if (this.phase !== "geoGuessing") return;
+    if (this.phase !== "geoGuessing" || this.settings.geoMode !== "pin") return;
     if (this.geoGuesses.has(conn.id)) return;
     const position = sanitizeLatLng(raw);
     if (!position) return;
@@ -755,19 +766,38 @@ export class RoomServer extends Server {
     this.checkAllGeoGuessed();
   }
 
+  private handleGeoCountry(conn: Connection, country: unknown) {
+    if (this.phase !== "geoGuessing" || this.settings.geoMode === "pin") return;
+    if (this.geoAnswers.has(conn.id)) return;
+    if (typeof country !== "string" || !this.geoChoices.includes(country)) return;
+
+    const speed = this.timeLeft / this.settings.geoTime;
+    const points = Math.round(COUNTRY_MIN_POINTS + (COUNTRY_MAX_POINTS - COUNTRY_MIN_POINTS) * speed);
+    this.geoAnswers.set(conn.id, { country, points });
+    this.sendAll({ type: "player-guessed", playerId: conn.id });
+    this.checkAllGeoGuessed();
+  }
+
+  /** Players who already answered this round, whichever way the mode asks */
+  private hasGeoAnswered(id: string): boolean {
+    return this.geoGuesses.has(id) || this.geoAnswers.has(id);
+  }
+
   private checkAllGeoGuessed() {
     if (this.phase !== "geoGuessing") return;
     const active = this.connectedPlayers();
-    if (active.length > 0 && active.every((p) => this.geoGuesses.has(p.id))) this.endGeoRound();
+    if (active.length > 0 && active.every((p) => this.hasGeoAnswered(p.id))) this.endGeoRound();
   }
 
   private startGeoRound() {
     this.phase = "geoGuessing";
     this.geoGuesses.clear();
+    this.geoAnswers.clear();
     this.geoHint = null;
     const location = generateRandomLocation(this.geoHistory, this.settings.geoRegion);
     this.geoHistory.push(location);
     this.currentGeoLocation = location;
+    this.geoChoices = this.settings.geoMode === "pin" ? [] : countryChoices(location, this.settings.geoRegion);
 
     this.broadcastPhaseChange();
     this.startTimer(this.settings.geoTime, () => this.endGeoRound());
@@ -781,7 +811,8 @@ export class RoomServer extends Server {
       this.sendAll({ type: "geo-hint", hint });
     };
     this.later(() => showHint(firstHint), geoTime * 0.33 * 1000);
-    this.later(() => showHint(secondHint), geoTime * 0.66 * 1000);
+    // The first letter would give it away next to a list of countries
+    if (this.settings.geoMode === "pin") this.later(() => showHint(secondHint), geoTime * 0.66 * 1000);
   }
 
   private endGeoRound() {
@@ -792,6 +823,17 @@ export class RoomServer extends Server {
     const results: GeoGuessResult[] = [];
 
     for (const [id, player] of this.players) {
+      if (this.settings.geoMode !== "pin") {
+        const answer = this.geoAnswers.get(id);
+        const correct = answer?.country === countryOf(location.name);
+        const points = answer && correct ? answer.points : 0;
+        player.score += points;
+        results.push({
+          playerId: id, playerName: player.name, guess: { lat: 0, lng: 0 }, distance: 20000, points,
+          country: answer?.country ?? null, correct,
+        });
+        continue;
+      }
       const guess = this.geoGuesses.get(id);
       const distance = guess ? this.haversineDistance(guess, location.position) : 20000;
       const points = guess ? geoPoints(distance, this.settings.geoRegion) : 0;
@@ -861,6 +903,8 @@ export class RoomServer extends Server {
       geoGuesses: [],
       geoLocationName: null, // only revealed in results
       geoHint: this.geoHint,
+      geoChoices: this.geoChoices,
+      geoAnswered: [...this.geoGuesses.keys(), ...this.geoAnswers.keys()],
       revealedWord: this.phase === "roundEnd" ? this.currentWord : null,
       geoRoundResults: this.phase === "geoResults" ? this.geoRoundResults : null,
     };

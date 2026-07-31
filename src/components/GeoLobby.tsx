@@ -1,6 +1,6 @@
 "use client";
 
-import type { Player, RoomSettings } from "@/lib/types";
+import type { GeoMode, Player, RoomSettings } from "@/lib/types";
 import { REGIONS, type GeoRegion } from "@/lib/regions";
 import { getAvatar } from "@/lib/avatars";
 import ChatBox, { type ChatEntry } from "@/components/ChatBox";
@@ -21,6 +21,22 @@ type GeoLobbyProps = {
 };
 
 const GEO_TIME_OPTIONS = [15, 20, 30, 45, 60, 90, 120, 180, 240];
+const GEO_MODES: Record<GeoMode, { label: string; rules: [icon: string, text: string][] }> = {
+  pin: {
+    label: "📍 Pin",
+    rules: [
+      ["🗺️", "Click the map to place your guess pin"],
+      ["📏", "Closer guess = more points (max 5,000)"],
+    ],
+  },
+  country: {
+    label: "🏳️ Country",
+    rules: [
+      ["🏳️", "Pick the right country from the list"],
+      ["⏱️", "Faster answers score more (500 to 1,000)"],
+    ],
+  },
+};
 const ROUNDS_OPTIONS = [1, 2, 3, 4, 5];
 const MAX_PLAYERS_OPTIONS = [2, 3, 4, 5, 6, 7, 8, 10, 12];
 
@@ -106,6 +122,21 @@ export default function GeoLobby({
                 disabled={!isHost}
               />
             </SettingRow>
+            <SettingRow label="🎯 Mode">
+              <select
+                value={settings.geoMode}
+                onChange={(e) => updateSetting("geoMode", e.target.value as GeoMode)}
+                disabled={!isHost}
+                aria-label="Mode"
+                className="w-full rounded-xl border border-surface-lighter bg-surface-light px-1 py-1.5 text-center text-xs font-bold text-foreground focus:border-accent focus:outline-none disabled:opacity-30 transition-colors cursor-pointer"
+              >
+                {Object.entries(GEO_MODES).map(([id, m]) => (
+                  <option key={id} value={id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </SettingRow>
             <SettingRow label="🗺️ Region">
               <select
                 value={settings.geoRegion}
@@ -149,14 +180,12 @@ export default function GeoLobby({
                 <span className="shrink-0">📍</span>
                 <span>You see a Google Street View of a famous location</span>
               </li>
-              <li className="flex items-start gap-2">
-                <span className="shrink-0">🗺️</span>
-                <span>Click the map to place your guess pin</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="shrink-0">📏</span>
-                <span>Closer guess = more points (max 5,000)</span>
-              </li>
+              {(GEO_MODES[settings.geoMode] ?? GEO_MODES.pin).rules.map(([icon, text]) => (
+                <li key={text} className="flex items-start gap-2">
+                  <span className="shrink-0">{icon}</span>
+                  <span>{text}</span>
+                </li>
+              ))}
               <li className="flex items-start gap-2">
                 <span className="shrink-0">⚡</span>
                 <span>Everyone guesses at the same time!</span>

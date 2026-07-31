@@ -30,6 +30,7 @@ import ChatBox, { type ChatEntry } from "@/components/ChatBox";
 import MuteButton from "@/components/MuteButton";
 import WordPicker from "@/components/WordPicker";
 import Scoreboard, { ScoreStrip } from "@/components/Scoreboard";
+import GeoCountryPicker from "@/components/GeoCountryPicker";
 import GeoStreetView from "@/components/GeoStreetView";
 // Leaflet touches `window` at import time, so the map components must only load in the browser
 const MapLoading = () => (
@@ -265,6 +266,9 @@ function RoomSession({ code, name }: { code: string; name: string }) {
             setStrokes(msg.game.strokes);
             // Arriving during a results screen: show it instead of the round underneath
             if (msg.game.revealedWord) setRevealedWord(msg.game.revealedWord);
+            // Refreshed after answering: stay locked in
+            setGeoPlayerGuessed(new Set(msg.game.geoAnswered));
+            setHasGeoGuessed(msg.game.geoAnswered?.includes(playerId) ?? false);
             if (msg.game.geoRoundResults) {
               setGeoResults(msg.game.geoRoundResults.results);
               setGeoResultLocation(msg.game.geoRoundResults.location);
@@ -917,6 +921,19 @@ function RoomSession({ code, name }: { code: string; name: string }) {
           </div>
 
           {/* Guess Map */}
+          {settings.geoMode !== "pin" && game.geoChoices?.length > 0 ? (
+          <div className="shrink-0 lg:w-80 short-land:w-56">
+            <GeoCountryPicker
+              key={game.round}
+              choices={game.geoChoices}
+              onPick={(country) => {
+                setHasGeoGuessed(true);
+                send({ type: "geo-country", country });
+              }}
+              hasGuessed={hasGeoGuessed}
+            />
+          </div>
+          ) : (
           <div className="flex-1 min-h-[180px] lg:max-w-80 lg:min-h-0 short-land:min-h-0 short-land:max-w-[42%]">
             <GeoGuessMap
               region={settings.geoRegion}
@@ -928,6 +945,7 @@ function RoomSession({ code, name }: { code: string; name: string }) {
               disabled={false}
             />
           </div>
+          )}
         </div>
       </main>
     );

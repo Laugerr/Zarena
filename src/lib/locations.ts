@@ -68,3 +68,21 @@ export function locationHints(location: GeoLocation, region: GeoRegion = "world"
       : `${location.continent} · starts with "${country[0]}"`,
   ];
 }
+
+/** The right country and up to 3 others from the same pack (same continent first), shuffled */
+export function countryChoices(location: GeoLocation, region: GeoRegion = "world"): string[] {
+  const { continents } = REGIONS[region];
+  const answer = countryOf(location.name);
+  const choices = [answer];
+  while (choices.length < 4) {
+    let pool = CITIES.filter((c) => !choices.includes(countryOf(c.name)));
+    pool = pool.filter((c) => !continents || continents.includes(c.continent));
+    if (pool.length === 0) break;
+    pool = prefer(pool, (c) => c.continent === location.continent);
+    choices.push(pickOne([...new Set(pool.map((c) => countryOf(c.name)))]));
+  }
+  return choices
+    .map((name) => ({ name, order: Math.random() }))
+    .sort((a, b) => a.order - b.order)
+    .map((c) => c.name);
+}

@@ -51,6 +51,7 @@ export function sanitizeSettings(raw: unknown, current: RoomSettings): RoomSetti
     hints: clamp(s.hints, 0, 5, current.hints),
     geoTime: clamp(s.geoTime, 15, 300, current.geoTime),
     geoRegion: isGeoRegion(s.geoRegion) ? s.geoRegion : current.geoRegion,
+    geoMode: s.geoMode === "pin" || s.geoMode === "country" ? s.geoMode : current.geoMode,
     useCustomWords: s.useCustomWords === true,
     customWords: typeof s.customWords === "string" ? s.customWords.slice(0, LIMITS.customWordsLength) : "",
     selectedCategories: [...new Set(categories)],

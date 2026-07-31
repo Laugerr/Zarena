@@ -10,6 +10,9 @@ export type Player = {
   connected: boolean;
 };
 
+/** GeoGuess: place a pin, or name the country from a few choices */
+export type GeoMode = "pin" | "country";
+
 /** Room settings configured by the host */
 export type RoomSettings = {
   maxPlayers: number;
@@ -21,6 +24,7 @@ export type RoomSettings = {
   hints: number;
   geoTime: number;
   geoRegion: GeoRegion;
+  geoMode: GeoMode;
   useCustomWords: boolean;
   customWords: string; // comma or newline separated
   selectedCategories: string[]; // empty = all categories
@@ -36,6 +40,7 @@ export const DEFAULT_SETTINGS: RoomSettings = {
   hints: 2,
   geoTime: 60,
   geoRegion: "world",
+  geoMode: "pin",
   useCustomWords: false,
   customWords: "",
   selectedCategories: [],
@@ -92,6 +97,9 @@ export type GeoGuessResult = {
   guess: LatLng;
   distance: number; // km
   points: number;
+  /** Guess-the-country modes only: the answer given (null = none) */
+  country?: string | null;
+  correct?: boolean;
 };
 
 /** Game state sent to clients */
@@ -112,6 +120,10 @@ export type GameState = {
   geoGuesses: GeoGuessResult[];
   geoLocationName: string | null;
   geoHint: string | null;
+  /** Guess-the-country modes: the answers to choose from */
+  geoChoices: string[];
+  /** Players who already answered this round */
+  geoAnswered: string[];
   /** Results screens, so players who arrive mid-results see them too */
   revealedWord: string | null;
   geoRoundResults: { results: GeoGuessResult[]; location: GeoLocation } | null;
@@ -134,6 +146,7 @@ export type ClientMessage =
   | { type: "guess"; text: string }
   | { type: "chat"; text: string }
   | { type: "geo-guess"; position: LatLng }
+  | { type: "geo-country"; country: string }
   | { type: "end-game" }
   | { type: "kick"; playerId: string }
   | { type: "undo-stroke" }
