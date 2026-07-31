@@ -210,7 +210,7 @@
 
 ---
 
-## 🌍 v1.6 — GeoGuess Upgrade 🚧
+## 🌍 v1.6 — GeoGuess Upgrade ✅
 
 > Better locations, fairer hints, more ways to play.
 
